@@ -47,6 +47,11 @@ func label(parent:Node3D,name_:String,text_:String,at:Vector3,size_m:float)->Lab
 
 func outfit_cabin(r:Dictionary,style:String)->void:
  var cab:Node3D=r.car
+ var display:Label3D=game.elevators.cabin_displays.get(r.data.id)
+ if display!=null and display.global_basis.determinant()<0.:
+  var readable:=display.global_basis
+  readable.x=-readable.x
+  display.global_basis=readable
  mesh_node(cab,"FittedCabin",get_model("cabin",style))
  for panel:MeshInstance3D in r.car_panels:
   panel.mesh=get_model("gate",style)

@@ -23,13 +23,14 @@ func run()->void:
    fit.update(door.position)
    var id:=str(d.id)+"/"+str(k)
    var label_ok:bool=fit.landings.has(id) and fit.landings[id].display.text==str(d.stops[int(r.current)].label)
+   var readable:bool=site.elevators.cabin_displays[d.id].global_basis.determinant()>.98 and fit.landings[id].display.global_basis.determinant()>.98
    var mesh_ok:bool=r.car.has_node("FittedCabin")
    for j in 2:
     var mesh:MeshInstance3D=door.get_meta("panels")[j];var col:CollisionShape3D=door.get_meta("panel_colliders")[j]
     var aabb:=mesh.mesh.get_aabb();var dim:Vector3=col.shape.size
     mesh_ok=mesh_ok and mesh.mesh is ArrayMesh and absf(aabb.size.y-dim.y)<.006 and absf(aabb.size.x-dim.x)<.006 and absf(aabb.size.z-dim.z)<.017 and mesh.position.is_equal_approx(col.position)
-   var ok:bool=label_ok and mesh_ok
-   rows.append({"lift":d.id,"stop":d.stops[k].label,"correct_stop_and_door_geometry":ok})
+   var ok:bool=label_ok and mesh_ok and readable
+   rows.append({"lift":d.id,"stop":d.stops[k].label,"correct_stop_and_door_geometry":ok,"cabin_and_hall_text_readable":readable})
    if not ok:failures.append(id)
   if d.wing not in ["A","B","C"] or tested_wings.has(d.wing):continue
   tested_wings[d.wing]=true
