@@ -13,6 +13,7 @@ var positions := {}
 var boxes := {}
 var shared_boxes := {}
 var floor_meshes := {}
+var shadow_boxes := {}
 var source := "res://source/v37/"
 
 func read_json(path:String):
@@ -71,6 +72,21 @@ func install_rooms(s:Dictionary, number:int, heights:Array) -> void:
 		var geo:=MeshInstance3D.new()
 		geo.name="%s_%d"%[s.id,i]
 		geo.mesh=res_mesh
+		# The interior shelves receive ambient shading. Low-frequency shadows
+		# outdoors use a separate silhouette instead of drawing every product.
+		geo.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if s.wing=="C" or s.floor=="RF":
+			var size:=Vector3(float(site[3])*.93,.80,float(site[4])*.77)
+			if not shadow_boxes.has(size):
+				var shadow_box:=BoxMesh.new()
+				shadow_box.size=size
+				shadow_boxes[size]=shadow_box
+			var proxy:=MeshInstance3D.new()
+			proxy.mesh=shadow_boxes[size]
+			proxy.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			proxy.transform=pose.translated_local(Vector3.UP*.42)
+			proxy.visibility_range_end=40.
+			child(parent,proxy)
 		geo.transform=pose.scaled_local(scale_v)
 		for surface in res_mesh.get_surface_count():
 			if res_mesh.surface_get_name(surface)=="paper":geo.set_surface_override_material(surface,print_finish(number))
@@ -247,6 +263,7 @@ func install_wall_bays(stores:Array) -> void:
 		var parent:=holder(Vector3(p.x,store.y,p.z),store.floor)
 		var pose:=Transform3D(Basis(Vector3.UP.cross(n),Vector3.UP,n),p-parent.position)
 		var geo:=MeshInstance3D.new()
+		geo.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		geo.name="WallCollection_%s_%d"%[row[0],int(row[1])]
 		geo.mesh=load(DIR+"wall-%s-%d.res"%[store.category,(int(row[1])+int(store.concept))%2])
 		for i in geo.mesh.get_surface_count():

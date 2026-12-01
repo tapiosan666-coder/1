@@ -292,18 +292,23 @@ func install_initial(point: Vector3) -> bool:
  var last_yield := begin
  stats.initial_install_max_ms = 0.0
  stats.initial_install_budget_ms = 8.0
- stats.initial_loader = "Prepared cells with bounded parallel read-ahead; all required cells are attached before first view."
+ stats.initial_loader = "Prepared collision and architectural shell, near/facing displays before first view; remote interior cells join the normal streaming queue."
  DisplayServer.window_set_title("FIND YOURSELF v37 読込 0 / %d" % needed.size())
  var old_cap := Engine.max_fps
  Engine.max_fps = 0
  measure_initial_load = OS.get_cmdline_user_args().has("--startup-profile")
- var read_cursor:=0
+ var at_start: Array = []
+ var facing: Vector3 = -game.player.global_transform.basis.z
  for d: Dictionary in needed:
-  if native_streaming:
-   while pending.size()<3 and read_cursor<needed.size():
-    var next:Dictionary=needed[read_cursor]
-    read_cursor+=1
-    if not active.has(next.id) and not pending.has(next.id):begin_request(next)
+  var centre:=Vector3((float(d.x)+.5)*TILE_SIZE_M,point.y,(float(d.z)+.5)*TILE_SIZE_M)
+  var near_distance:=tile_distance_squared(d,point)
+  # Keep every structural shell, sign and support. Behind the spawn, and
+  # across storeys, only the remote movable merchandise can be deferred.
+  var far_inside:bool=d.tier=="interior" and near_distance>42.*42. and (int(d.level)!=0 or (centre-point).dot(facing)<-TILE_SIZE_M*.72)
+  if not far_inside:at_start.append(d)
+ stats.initial_deferred_merchandise=needed.size()-at_start.size()
+ needed=at_start
+ for d: Dictionary in needed:
   var start := Time.get_ticks_usec()
   if not install_sync(d):
    Engine.max_fps = old_cap

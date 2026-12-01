@@ -41,7 +41,7 @@ func prepare_entrance_lights() -> void:
 		var cell:=Vector2i(floori(p.x/16.),floori(p.z/16.))
 		if not light_grid.has(cell):light_grid[cell]=[]
 		light_grid[cell].append([p,inward,str(row.store_id).hash()])
-	for i in 4:
+	for i in 2:
 		var lamp:=SpotLight3D.new()
 		lamp.visible=false
 		lamp.spot_range=7.
