@@ -1,6 +1,6 @@
-﻿FIND YOURSELF v39　Windows 64ビット版
+﻿FIND YOURSELF v40　Windows 64ビット版
 
-ZIPを右クリックして「すべて展開」を選び、展開されたフォルダー内の FIND_YOURSELF.exe を起動します。Godotのインストールは不要です。FIND_YOURSELF.pck と MallData はEXEと一緒に置いてください。
+ZIPを右クリックして「すべて展開」を選び、展開されたフォルダー内の FIND_YOURSELF.exe を起動します。Godotのインストールは不要です。FIND_YOURSELF.pck、process-meter.exe、MallData はEXEと一緒に置いてください。
 
 最初はA館の自由散策です。W/A/S/Dとマウスで歩き、Mで地図、Hで操作案内を開けます。自由散策ではF1・F2・F3で各館へ移動します。
 
@@ -12,3 +12,5 @@ Jで探索記録を開き、Enterで開始・再開します。手持ちスキ�
 A館3Fの写真ブース（A3F-012）では正面でTを押すと、表情・背景を選んで記念写真を保存できます。B館3Fのゲームセンター（B3-052）では筐体の正面でT、Enterで演奏開始。D・F・Gまたは左・下・右でリズムを刻みます。どちらもEscで散策に戻ります。
 
 設定と進行はこのWindowsユーザーのGodotアプリデータに保存されます。外部素材の条件・出典はlicensesフォルダーを参照してください。
+
+F9で性能表示を切り替えます。起動時・歩行中・館移動時の測定はユーザーフォルダーのperformance/v40にセッション別に保存されます。frames.jsonlに描画間隔・処理時間・読み込み件数、process.csvにWindowsから取得したプロセスメモリ・I/O・CPU累積時間を記録します。
