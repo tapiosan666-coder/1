@@ -45,14 +45,14 @@ func hide_speech()->void:
 func _physics_process(dt:float)->void:
  if owner_cast==null:return
  var game=owner_cast.game
- if game==null or game.player==null or not owner_cast.enabled or owner_cast.frozen or game.mode!="interactive" or game.ui!=null and game.ui.overlay!="":
+ if game==null or not is_instance_valid(game.player) or not game.player.is_inside_tree() or not owner_cast.enabled or owner_cast.frozen or game.mode!="interactive" or game.ui!=null and game.ui.overlay!="":
   hide_speech()
   return
  if "field_kit" in game and game.field_kit!=null and game.field_kit.speech!=null and game.field_kit.speech.visible:
   hide_speech()
   return
  var cam:=get_viewport().get_camera_3d()
- if cam==null:
+ if cam==null or not cam.is_inside_tree():
   hide_speech()
   return
  until_refresh-=dt
@@ -61,7 +61,7 @@ func _physics_process(dt:float)->void:
   var nearest:CharacterBody3D
   var best:=3.8
   for actor in owner_cast.actors:
-   if not is_instance_valid(actor) or not actor.is_visible_in_tree() or not actor.enabled:continue
+   if not is_instance_valid(actor) or not actor.is_inside_tree() or not actor.is_visible_in_tree() or not actor.enabled:continue
    var distance:float=game.player.global_position.distance_to(actor.global_position)
    if distance>=best or distance<.52:continue
    var head=actor.global_position+Vector3.UP*(1.2 if actor.seated_weight>.5 else 1.52)
@@ -83,8 +83,8 @@ func _physics_process(dt:float)->void:
    label.text=phrases[posmod(id.hash()+visit,phrases.size())]
    visits[id]=visit+1
    previous_id=id
- if is_instance_valid(current) and current.is_visible_in_tree():
+ if is_instance_valid(current) and current.is_inside_tree() and current.is_visible_in_tree() and panel.is_inside_tree():
   panel.global_position=current.global_position+Vector3.UP*lerpf(2.03,1.61,current.seated_weight)
   panel.global_basis=cam.global_basis
   panel.show()
- else:panel.hide()
+ else:hide_speech()
