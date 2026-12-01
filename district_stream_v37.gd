@@ -156,13 +156,14 @@ func prepare_arrival(point:Vector3,deadline_usec:int) -> bool:
 		var path:=DIRECTORY+key+".scn"
 		var packed:PackedScene
 		if pending.has(key):
-			var status:=ResourceLoader.load_threaded_get_status(path)
+			Loader.prioritize(path)
+			var status:=Loader.status(path)
 			if status==ResourceLoader.THREAD_LOAD_IN_PROGRESS:continue
 			pending.erase(key)
 			if status==ResourceLoader.THREAD_LOAD_LOADED:
-				packed=ResourceLoader.load_threaded_get(path)
+				packed=Loader.take(path)
 			else:packed=load(path)
-		elif use_worker and pending.size()<2 and ResourceLoader.load_threaded_request(path,"PackedScene")==OK:
+		elif use_worker and pending.size()<2 and Loader.request(path,"PackedScene",false,ResourceLoader.CACHE_MODE_REUSE,Loader.FOREGROUND)==OK:
 			pending[key]=true
 			continue
 		elif use_worker and pending.size()>=2:
@@ -214,10 +215,10 @@ func update_near() -> void:
 		var packed:PackedScene
 		if staged.has(key):pass
 		elif pending.has(key):
-			var state:=ResourceLoader.load_threaded_get_status(path)
+			var state:=Loader.status(path)
 			if state==ResourceLoader.THREAD_LOAD_IN_PROGRESS:continue
 			pending.erase(key)
-			if state==ResourceLoader.THREAD_LOAD_LOADED:packed=ResourceLoader.load_threaded_get(path)
+			if state==ResourceLoader.THREAD_LOAD_LOADED:packed=Loader.take(path)
 			else:packed=read_scene(path)
 		else:packed=load(path)
 		attach(key,packed)
@@ -228,11 +229,11 @@ func tick(deadline:int=0) -> void:
 	for key:String in pending.keys():
 		if Time.get_ticks_usec()>=deadline:return
 		var path:=DIRECTORY+key+".scn"
-		var status:=ResourceLoader.load_threaded_get_status(path)
+		var status:=Loader.status(path)
 		if status==ResourceLoader.THREAD_LOAD_IN_PROGRESS:continue
 		pending.erase(key)
 		if status==ResourceLoader.THREAD_LOAD_LOADED:
-			var packed:PackedScene=ResourceLoader.load_threaded_get(path)
+			var packed:PackedScene=Loader.take(path)
 			if wanted.has(key):attach(key,packed)
 			elif arrival_cells.has(key) and not staged.has(key) and packed!=null:staged[key]=packed.instantiate()
 		elif wanted.has(key):attach(key,read_scene(path))
@@ -242,7 +243,7 @@ func tick(deadline:int=0) -> void:
 		if live.has(key) or not wanted.has(key) or missing.has(key):continue
 		var path:=DIRECTORY+key+".scn"
 		if staged.has(key):attach(key,null)
-		elif use_worker and ResourceLoader.load_threaded_request(path,"PackedScene")==OK:
+		elif use_worker and Loader.request(path,"PackedScene")==OK:
 			pending[key]=true
 		else:
 			attach(key,read_scene(path))

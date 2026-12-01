@@ -79,6 +79,7 @@ var elapsed:float=0.
 var stream_ready:bool=false
 var architecture_ready:bool=false
 var initial_render_loop_was_enabled:bool=false
+var boot_canvas_mask:int=1
 var prepared_signature:String=""
 var prepared_world:Dictionary={}
 var shell_overrides:Dictionary={}
@@ -253,17 +254,10 @@ func install_sync(d: Dictionary) -> bool:
   warm_bytes-=int(entry.bytes)
   warm_cache.erase(d.id)
  elif pending.has(d.id):
-  var status:=ImportQueueV40.status(path)
-  if status==ResourceLoader.THREAD_LOAD_LOADED:
-   packed=ImportQueueV40.take(path)
-   pending.erase(d.id)
-  elif status==ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-   # Only explicit authoring warps use this synchronous entry point. ResourceLoader
-   # synchronizes its outstanding task (including renderer commands) on the main
-   # thread. Polling in a tight loop here could starve the renderer on some drivers.
-   packed=ResourceLoader.load(path,"PackedScene",ResourceLoader.CACHE_MODE_REUSE)
-   if ImportQueueV40.status(path)==ResourceLoader.THREAD_LOAD_LOADED:ImportQueueV40.take(path)
-   pending.erase(d.id)
+  # Explicit synchronous authoring warps consume one lease whether the shared
+  # queue admitted the native read yet or the resource is already ready.
+  packed=ImportQueueV40.take_forced(path) as PackedScene
+  pending.erase(d.id)
  else:packed=ResourceLoader.load(path,"PackedScene",ResourceLoader.CACHE_MODE_REUSE)
  if packed == null:
   push_error("区画を読み込めません: " + path)
@@ -283,13 +277,13 @@ func facility_read(path:String,blocking:bool)->Resource:
    return file
   if ImportQueueV40.request(path,"",false)!=OK:return null
   facility_requests[path]=true
- var status:=ImportQueueV40.status(path)
+ var file:Resource
  if blocking:
-  while status==ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-   OS.delay_usec(150)
-   status=ImportQueueV40.status(path)
- if status!=ResourceLoader.THREAD_LOAD_LOADED:return null
- var file:=ImportQueueV40.take(path)
+  file=ImportQueueV40.take_forced(path)
+ else:
+  var status:=ImportQueueV40.status(path)
+  if status==ResourceLoader.THREAD_LOAD_IN_PROGRESS:return null
+  if status==ResourceLoader.THREAD_LOAD_LOADED:file=ImportQueueV40.take(path)
  facility_requests.erase(path)
  if file!=null:facility_resources[path]=file
  return file
@@ -611,7 +605,10 @@ func arrival_zones(point: Vector3, facing: Vector3, needed: Array) -> Array:
  return first
 
 func install_initial(point:Vector3)->bool:
- ensure_local_systems(point)
+ # Real startup shares the frame-budgeted local facilities path used for
+ # accepted station transfers. Synchronous reads remain for explicit QA warps.
+ while not ensure_local_systems(point,Time.get_ticks_usec()+ARRIVAL_BUDGET_USEC):
+  await get_tree().process_frame
  var tick:=Time.get_ticks_usec()
  var needed:=init_plan
  var queue:=needed.duplicate()
@@ -1084,10 +1081,21 @@ func boot(g)->void:
  walk_budget=WalkBudget.new()
  walk_budget.name="WalkStreamBudget"
  add_child(walk_budget)
+ # Godot can submit a non-presenting draw to flush native resources even with
+ # the automatic render loop stopped. Prevent the loading canvas from asking
+ # that same worker pool to synchronously compile a first-use 2D pipeline.
+ game=g
+ name="V30_Runtime"
+ initial_render_loop_was_enabled=RenderingServer.is_render_loop_enabled()
+ boot_canvas_mask=get_viewport().canvas_cull_mask
+ get_viewport().canvas_cull_mask=0
+ get_viewport().disable_3d=true
+ get_viewport().use_occlusion_culling=true
+ RenderingServer.set_render_loop_enabled(false)
+ game.hide()
  stations.setup()
  stations.request(0,true)
- get_viewport().use_occlusion_culling=true
- game=g;initial_render_loop_was_enabled=RenderingServer.is_render_loop_enabled();RenderingServer.set_render_loop_enabled(false);game.hide();get_viewport().disable_3d=true;name="V30_Runtime";invalid_v31_scenes=g.read_json("res://source/v32/cache-policy.json").invalid_v31_scene_ids
+ invalid_v31_scenes=g.read_json("res://source/v32/cache-policy.json").invalid_v31_scene_ids
  g.runtime_catalogs_v36 = g.read_json("res://assets/v36/catalog-index.json")
  var profile: Dictionary = g.read_json("res://source/v31/cache-profile.json")
  var stamps: Dictionary = g.runtime_catalogs_v36.get("validated_scope_files", {})
@@ -1121,6 +1129,16 @@ func boot(g)->void:
  if FileAccess.file_exists("res://source/v40_stream/clean.json"):
   var proof:Dictionary=g.read_json("res://source/v40_stream/clean.json")
   if proof.get("format")==1 and proof.get("namespace")==cleaned_namespace and proof.get("signature")==prepared_signature:clean_proof=proof.rows
+ # Keep the A entrance read exclusive. During this interval the main thread
+ # can parse raw catalog data; it must not start other native mesh/material
+ # reads while the archive's worker is waiting on shader-compilation tasks.
+ var station_wait_begin:=Time.get_ticks_usec()
+ while not stations.reads.is_empty() or not stations.backlog.is_empty():
+  stations.poll(Time.get_ticks_usec()+1200)
+  if not stations.reads.is_empty() or not stations.backlog.is_empty():
+   await get_tree().process_frame
+ stats.initial_exclusive_station_ms=(Time.get_ticks_usec()-station_wait_begin)/1000.
+ profile_mark("exclusive_station_bank")
  g.manifest=context.manifest;g.font=load("res://assets/NotoSansCJKjp-Regular.otf");g.retail_v18_plan=g.read_json("res://source/v19/retail-plan.json") # Full legacy product plan remains available on demand through read_json, not decoded for baked-runtime startup.
  profile_mark("metadata_and_retail_plan")
  g.build_environment()
@@ -1210,7 +1228,10 @@ func boot(g)->void:
   g.setup_presentation()
  profile_mark("exterior_and_UI")
  var initial_ok:bool=await install_initial(g.player.position)
- if not initial_ok:return
+ if not initial_ok:
+  get_viewport().canvas_cull_mask=boot_canvas_mask
+  RenderingServer.set_render_loop_enabled(initial_render_loop_was_enabled)
+  return
  profile_mark("initial_zone_load")
  var initial_point:Vector3=g.player.position
  var initial_direction:Vector3=-g.player.global_transform.basis.z
@@ -1226,6 +1247,7 @@ func boot(g)->void:
  profile_mark("first_view_residency")
  await get_tree().physics_frame;await get_tree().physics_frame
  g.player.set_physics_process(true);g.player.input_enabled=g.mode=="interactive";stream_ready=true;g.shoppers_v18.update_near()
+ get_viewport().canvas_cull_mask=boot_canvas_mask
  get_viewport().disable_3d=false;game.show();RenderingServer.set_render_loop_enabled(initial_render_loop_was_enabled);DisplayServer.window_set_title("FIND YOURSELF v40 独立検証")
  profile_mark("physics_sync_and_nearby_NPC")
  stats.initial_wayfinding_resident = signs_stream.active_mounts.size()

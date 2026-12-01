@@ -1,53 +1,214 @@
 extends RefCounted
-## Dummy rendering has no thread-safe texture storage. Physics-only runs use
-## the actual packed scenes and meshes, with their imports on the main thread.
-## Software Vulkan and hardware rendering continue using Godot's work queue.
-static var dummy:=DisplayServer.get_name()=="headless" and RenderingServer.get_video_adapter_name().is_empty()
-static var immediate:Dictionary={}
+## Main-thread admission shared by all mall streams. A path has one native request and
+## one interest per consumer. Child resources are loaded without spawning extra subtasks.
+const FOREGROUND := 1
+const NORMAL := 0
+const SPECULATIVE := -1
+const WAITING := -1
+const READING := -2
 
-static func request(path:String,hint:String="",subthreads:bool=false,cache:ResourceLoader.CacheMode=ResourceLoader.CACHE_MODE_REUSE)->Error:
-	if not dummy:return ResourceLoader.load_threaded_request(path,hint,subthreads,cache)
-	if immediate.has(path):
-		immediate[path].users+=1
+class Ticket:
+	var hint:String
+	var cache:ResourceLoader.CacheMode
+	var consumers:=1
+	var rank:int
+	var serial:int
+	var state:=WAITING
+	var value:Resource
+
+static var dummy:=DisplayServer.get_name()=="headless" and RenderingServer.get_video_adapter_name().is_empty()
+static var entries:Dictionary={}
+static var waiting:Array[String]=[]
+static var active:Array[String]=[]
+# Old consumers already finish on FAILED without taking a Resource. A failure
+# therefore has no strong references and the next explicit request may retry.
+static var failures:Dictionary={}
+static var limit:=-1
+static var closing:=false
+static var sequence:=0
+static var issued:=0
+static var peak_native:=0
+static var sync_fallback_frame:=-1
+
+static func native_capacity(pool:int,adapter:String)->int:
+	if pool<=1:return 0
+	var device:=adapter.to_lower()
+	if pool<=6 or "llvmpipe" in device or "lavapipe" in device or "swiftshader" in device or "software" in device or "basic render" in device:return 1
+	return mini(3,mini(pool-3,pool/4))
+
+static func ensure_limit()->void:
+	if limit>=0:return
+	var processors:=maxi(1,OS.get_processor_count())
+	var setting:=int(ProjectSettings.get_setting("threading/worker_pool/max_threads",-1))
+	var pool:=mini(processors,setting) if setting>0 else processors
+	limit=native_capacity(pool,RenderingServer.get_video_adapter_name())
+
+static func request(path:String,hint:String="",_subthreads:bool=false,cache:ResourceLoader.CacheMode=ResourceLoader.CACHE_MODE_REUSE,priority:int=NORMAL)->Error:
+	if closing:return ERR_UNAVAILABLE
+	if path.is_empty():return ERR_INVALID_PARAMETER
+	if entries.has(path):
+		var existing:Ticket=entries[path]
+		existing.consumers+=1
+		existing.rank=maxi(existing.rank,clampi(priority,SPECULATIVE,FOREGROUND))
 		return OK
-	var resource:=ResourceLoader.load(path,hint,cache)
-	if resource==null:return ERR_CANT_OPEN
-	immediate[path]={"resource":resource,"users":1}
+	var item:=Ticket.new()
+	item.hint=hint
+	item.cache=cache
+	item.rank=clampi(priority,SPECULATIVE,FOREGROUND)
+	item.serial=sequence
+	sequence+=1
+	failures.erase(path)
+	if cache==ResourceLoader.CACHE_MODE_REUSE and ResourceLoader.has_cached(path):
+		item.value=ResourceLoader.get_cached_ref(path)
+		if item.value!=null:
+			item.state=ResourceLoader.THREAD_LOAD_LOADED
+			entries[path]=item
+			return OK
+	if dummy:
+		item.value=ResourceLoader.load(path,hint,cache)
+		if item.value==null:return ERR_CANT_OPEN
+		item.state=ResourceLoader.THREAD_LOAD_LOADED
+		entries[path]=item
+		return OK
+	entries[path]=item
+	waiting.append(path)
+	# Actual admission happens on poll/frame. Other demand in this same frame
+	# can outrank speculative warming before either consumes a worker.
 	return OK
 
+static func prioritize(path:String)->void:
+	if entries.has(path):entries[path].rank=FOREGROUND
+
+static func next_waiting()->String:
+	var best:=0
+	var earliest:=9223372036854775807
+	for i in waiting.size():
+		var item:Ticket=entries[waiting[i]]
+		# Priority can jump four requests per band; a continuous stream of
+		# newly urgent tickets still cannot indefinitely bypass old work.
+		var order:=item.serial-4*item.rank
+		if order<earliest:
+			earliest=order
+			best=i
+	return waiting.pop_at(best)
+
+static func finish(path:String,value:Resource)->void:
+	var item:Ticket=entries[path]
+	if value==null:
+		failures[path]=true
+		entries.erase(path)
+	elif item.consumers==0:
+		entries.erase(path)
+	else:
+		item.state=ResourceLoader.THREAD_LOAD_LOADED
+		item.value=value
+
+static func collect_completed()->void:
+	for i in range(active.size()-1,-1,-1):
+		var path:=active[i]
+		var native_state:=ResourceLoader.load_threaded_get_status(path)
+		if native_state==ResourceLoader.THREAD_LOAD_IN_PROGRESS:continue
+		active.remove_at(i)
+		# Godot requires the one matching get even for a completed failed load.
+		# INVALID has no native handle; never get an in-progress request here.
+		var resource:Resource
+		if native_state==ResourceLoader.THREAD_LOAD_LOADED or native_state==ResourceLoader.THREAD_LOAD_FAILED:
+			resource=ResourceLoader.load_threaded_get(path)
+		finish(path,resource)
+
+static func pump()->void:
+	if dummy or closing:return
+	if not active.is_empty():collect_completed()
+	if waiting.is_empty():return
+	ensure_limit()
+	# A sole worker must remain available to the renderer. Service one sync
+	# read per frame on this exceptional configuration rather than deadlock.
+	if limit==0:
+		var frame:=Engine.get_process_frames()
+		if frame==sync_fallback_frame:return
+		sync_fallback_frame=frame
+		var path:=next_waiting()
+		var item:Ticket=entries[path]
+		finish(path,ResourceLoader.load(path,item.hint,item.cache))
+		return
+	while active.size()<limit and not waiting.is_empty():
+		var path:=next_waiting()
+		var item:Ticket=entries[path]
+		var err:=ResourceLoader.load_threaded_request(path,item.hint,false,item.cache)
+		if err==OK:
+			item.state=READING
+			active.append(path)
+			issued+=1
+			peak_native=maxi(peak_native,active.size())
+		else:
+			finish(path,null)
+
 static func status(path:String)->ResourceLoader.ThreadLoadStatus:
-	if not dummy:return ResourceLoader.load_threaded_get_status(path)
-	return ResourceLoader.THREAD_LOAD_LOADED if immediate.has(path) else ResourceLoader.THREAD_LOAD_INVALID_RESOURCE
+	if not entries.has(path):
+		return ResourceLoader.THREAD_LOAD_FAILED if failures.has(path) else ResourceLoader.THREAD_LOAD_INVALID_RESOURCE
+	if entries[path].state!=ResourceLoader.THREAD_LOAD_LOADED:pump()
+	if not entries.has(path):
+		return ResourceLoader.THREAD_LOAD_FAILED if failures.has(path) else ResourceLoader.THREAD_LOAD_INVALID_RESOURCE
+	if entries[path].state==ResourceLoader.THREAD_LOAD_LOADED:return ResourceLoader.THREAD_LOAD_LOADED
+	return ResourceLoader.THREAD_LOAD_IN_PROGRESS
 
 static func take(path:String)->Resource:
-	if not dummy:return ResourceLoader.load_threaded_get(path)
-	if not immediate.has(path):return null
-	var entry:Dictionary=immediate[path]
-	var resource:Resource=entry.resource
-	entry.users-=1
-	if entry.users<=0:immediate.erase(path)
-	return resource
+	if status(path)!=ResourceLoader.THREAD_LOAD_LOADED:return null
+	var item:Ticket=entries[path]
+	var result:=item.value
+	item.consumers-=1
+	if item.consumers==0:entries.erase(path)
+	return result
 
-# ResourceLoader cannot cancel its worker. Release its request count on a later main-thread
-# frame even if the district/owner that submitted it has been removed from the scene.
-static var abandoned:Dictionary={}
+static func take_forced(path:String)->Resource:
+	# Only explicit blocking authoring/capture warps call this. Do not spin on
+	# render-thread work or turn a queue entry into a second native request.
+	if not entries.has(path):return null
+	var item:Ticket=entries[path]
+	if item.state==ResourceLoader.THREAD_LOAD_LOADED:return take(path)
+	var result:=ResourceLoader.load(path,item.hint,item.cache)
+	if item.state==WAITING:
+		waiting.erase(path)
+		finish(path,result)
+		if result!=null:return take(path)
+	else:
+		collect_completed()
+		if entries.has(path) and item.state==ResourceLoader.THREAD_LOAD_LOADED:return take(path)
+		abandon(path)
+	return result
+
 static func abandon(path:String)->void:
-	var state:=status(path)
-	if state==ResourceLoader.THREAD_LOAD_LOADED:
-		take(path)
-	elif state==ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-		abandoned[path]=int(abandoned.get(path,0))+1
+	if not entries.has(path):return
+	var item:Ticket=entries[path]
+	if item.consumers<=0:return
+	item.consumers-=1
+	if item.consumers!=0:return
+	if item.state==WAITING:waiting.erase(path)
+	if item.state!=READING:entries.erase(path)
+	# A running native load cannot be canceled. The reaper consumes it only
+	# after completion. Another same-path consumer may rejoin it beforehand.
 
 static func drain_abandoned(maximum:int=3)->void:
-	if abandoned.is_empty():return
-	var released:=0
-	for path:String in abandoned.keys():
-		var state:=status(path)
-		if state==ResourceLoader.THREAD_LOAD_IN_PROGRESS:continue
-		if state==ResourceLoader.THREAD_LOAD_LOADED:
-			take(path)
-			abandoned[path]-=1
-			if abandoned[path]<=0:abandoned.erase(path)
-		else:abandoned.erase(path)
-		released+=1
-		if released>=maximum:return
+	if dummy:return
+	if maximum>=10000:
+		# SceneTree teardown: never start queued work while owners are exiting.
+		collect_completed()
+	else:pump()
+
+static func shutdown()->void:
+	closing=true
+	waiting.clear()
+	# Only the final autoload calls this, after scene consumers left the tree.
+	# The main-thread synchronous loader can service renderer jobs while joining
+	# an already-issued dependency. Never launch another queued worker on exit.
+	for path:String in active:
+		if ResourceLoader.load_threaded_get_status(path)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			var item:Ticket=entries[path]
+			ResourceLoader.load(path,item.hint,item.cache)
+	collect_completed()
+	for path:String in entries.keys():
+		if not active.has(path):entries.erase(path)
+	failures.clear()
+
+static func metrics()->Dictionary:
+	return {"waiting":waiting.size(),"native":active.size(),"entries":entries.size(),"peak_native":peak_native,"issued":issued,"capacity":limit}

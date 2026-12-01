@@ -1,4 +1,5 @@
 extends Node3D
+const Loader:=preload("res://resource_queue_v40.gd")
 ## Register only the scanner's first-use passes. Invisible instances allow Forward+ to prepare pipelines.
 ## Loaded scene handles are shared by ResourceLoader with the real equipment; no script/AI runs here.
 const EQUIPMENT := ["res://assets/v39field/reader.glb","res://assets/v39field/glove.glb","res://assets/v39field/optics.glb","res://assets/v39field/case.glb","res://assets/v39field/search_cat.glb"]
@@ -40,12 +41,12 @@ func _process(_delta:float)->void:
  if cursor>=paths.size():set_process(false);return
  var path:String=paths[cursor]
  if not waiting:
-  if ResourceLoader.load_threaded_request(path)!=OK:failures+=1;cursor+=1;return
+  if Loader.request(path,"",false,ResourceLoader.CACHE_MODE_REUSE,Loader.SPECULATIVE)!=OK:failures+=1;cursor+=1;return
   waiting=true;return
- var state:=ResourceLoader.load_threaded_get_status(path)
+ var state:=Loader.status(path)
  if state==ResourceLoader.THREAD_LOAD_IN_PROGRESS:return
  if state==ResourceLoader.THREAD_LOAD_LOADED:
-  handles[path]=ResourceLoader.load_threaded_get(path)
+  handles[path]=Loader.take(path)
   if cursor==0:register_variant(0)
   if cursor==3:register_variant(1)
   if cursor==4:register_variant(2)
@@ -53,4 +54,4 @@ func _process(_delta:float)->void:
  waiting=false;cursor+=1;cooloff=2
 
 func _exit_tree()->void:
- if waiting and cursor<paths.size():preload("res://resource_queue_v40.gd").abandon(paths[cursor])
+ if waiting and cursor<paths.size():Loader.abandon(paths[cursor])

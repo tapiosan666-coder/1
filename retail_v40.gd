@@ -103,7 +103,7 @@ func update_near()->void:
  for site in pending_sites:
   var key:String=site.program
   if requested.has(key):
-   ready_meshes[key]=ImportQueueV40.take(SERVICES+key+".res")
+   ready_meshes[key]=ImportQueueV40.take_forced(SERVICES+key+".res")
    requested.erase(key)
   install(site)
   collision_cache.clear()

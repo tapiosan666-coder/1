@@ -1,4 +1,5 @@
 extends Node3D
+const Loader:=preload("res://resource_queue_v40.gd")
 ## Measured public elevations, cantilevered outdoor shelters and art at the actual atrium slab edges.
 const INDEX := "res://source/v39architecture/chunks.json"
 const DIRECTORY := "res://assets/v39architecture/cells/"
@@ -101,13 +102,14 @@ func prepare_arrival(point:Vector3,deadline_usec:int)->bool:
   if Time.get_ticks_usec()>=deadline_usec:return false
   var path:=DIRECTORY+key+".res"
   if requests.has(key):
-   var status:=ResourceLoader.load_threaded_get_status(path)
+   Loader.prioritize(path)
+   var status:=Loader.status(path)
    if status==ResourceLoader.THREAD_LOAD_IN_PROGRESS:continue
    requests.erase(key)
    if status==ResourceLoader.THREAD_LOAD_LOADED:
-    arrival_meshes[key]=ResourceLoader.load_threaded_get(path)
+    arrival_meshes[key]=Loader.take(path)
    else:arrival_meshes[key]=load(path)
-  elif threaded and requests.size()<2 and ResourceLoader.load_threaded_request(path,"ArrayMesh")==OK:
+  elif threaded and requests.size()<2 and Loader.request(path,"ArrayMesh",false,ResourceLoader.CACHE_MODE_REUSE,Loader.FOREGROUND)==OK:
    requests[key]=arrival_regions[key]
   elif not threaded or requests.size()<2:arrival_meshes[key]=load(path)
  for key:String in arrival_regions:
@@ -144,11 +146,11 @@ func tick(deadline:int=0)->void:
   if Time.get_ticks_usec()>=deadline:return
   var item:Dictionary=requests[key]
   var path:String=DIRECTORY+key+".res"
-  var status:=ResourceLoader.load_threaded_get_status(path)
+  var status:=Loader.status(path)
   if status==ResourceLoader.THREAD_LOAD_IN_PROGRESS:continue
   requests.erase(key)
   if status==ResourceLoader.THREAD_LOAD_LOADED:
-   var resource:Mesh=ResourceLoader.load_threaded_get(path)
+   var resource:Mesh=Loader.take(path)
    if desired.has(key):attach(item,resource)
    elif arrival_regions.has(key):arrival_meshes[key]=resource
   if Time.get_ticks_usec()>=deadline:return
@@ -158,7 +160,7 @@ func tick(deadline:int=0)->void:
   if live.has(r.id):continue
   if arrival_meshes.has(r.id):
    attach(r,arrival_meshes[r.id]);arrival_meshes.erase(r.id)
-  elif threaded and ResourceLoader.load_threaded_request(path,"ArrayMesh")==OK:requests[r.id]=r
+  elif threaded and Loader.request(path,"ArrayMesh")==OK:requests[r.id]=r
   else:attach(r,read_mesh(path))
   count+=1
   if Time.get_ticks_usec()>=deadline:return
@@ -196,5 +198,5 @@ func _walk_stream_step(dt:float,deadline:int)->void:
 func _exit_tree()->void:
  for key:String in requests.keys():
   var path:=DIRECTORY+key+".res"
-  preload("res://resource_queue_v40.gd").abandon(path)
+  Loader.abandon(path)
  requests.clear()

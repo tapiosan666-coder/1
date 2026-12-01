@@ -1,4 +1,5 @@
 extends Node
+const Loader:=preload("res://resource_queue_v40.gd")
 const Budget=preload("res://stream_budget_v40.gd")
 var walk_cursor:=0
 ## One budget for the seven public art installations. Residency is bounded to the approach and destination.
@@ -48,26 +49,27 @@ func reserve(id:String)->Dictionary:
   add_child(holder)
   rooms[id]={"root":holder,"cursor":0}
  return rooms[id]
-func advance(id:String,deadline:int)->void:
+func advance(id:String,deadline:int,priority:int=Loader.NORMAL)->void:
  if done(id) or Time.get_ticks_usec()>=deadline:return
  var room:=reserve(id)
  var cursor:int=room.cursor
  var piece:Dictionary=parts[id][cursor]
  var path:String=piece.path
  if bad.has(path):return
+ if priority==Loader.FOREGROUND and pending.has(path):Loader.prioritize(path)
  var begin:=Time.get_ticks_usec()
  var pack:PackedScene
  if DisplayServer.get_name()=="headless":
   pack=load(path) as PackedScene
  elif not pending.has(path):
   if pending.size()>=3:return
-  if ResourceLoader.load_threaded_request(path,"PackedScene",false)!=OK:
+  if Loader.request(path,"PackedScene",false,ResourceLoader.CACHE_MODE_REUSE,priority)!=OK:
    failures+=1;bad[path]=true
   else:pending[path]=true;starts+=1
- elif ResourceLoader.load_threaded_get_status(path)==ResourceLoader.THREAD_LOAD_LOADED:
-  pack=ResourceLoader.load_threaded_get(path) as PackedScene
+ elif Loader.status(path)==ResourceLoader.THREAD_LOAD_LOADED:
+  pack=Loader.take(path) as PackedScene
   pending.erase(path)
- elif ResourceLoader.load_threaded_get_status(path)==ResourceLoader.THREAD_LOAD_FAILED:
+ elif Loader.status(path)==ResourceLoader.THREAD_LOAD_FAILED:
   pending.erase(path);bad[path]=true;failures+=1
  if pack!=null:
   var piece_node:=pack.instantiate()
@@ -87,7 +89,7 @@ func prepare(point:Vector3,deadline:int,ids:Array)->bool:
  for id:String in ids:
   if within(id,point,false):
    staged[id]=Time.get_ticks_msec()+3000
-   advance(id,available_budget(deadline))
+   advance(id,available_budget(deadline),Loader.FOREGROUND)
    complete=complete and done(id)
  return complete
 func publish_at(point:Vector3)->void:
@@ -133,9 +135,7 @@ func _walk_stream_step(_delta:float,deadline:int)->void:
    if cursor<parts[id].size():
     var path:String=parts[id][cursor].path
     if pending.has(path):
-     var status:=ResourceLoader.load_threaded_get_status(path)
-     if status==ResourceLoader.THREAD_LOAD_IN_PROGRESS:continue
-     if status==ResourceLoader.THREAD_LOAD_LOADED:ResourceLoader.load_threaded_get(path)
+     Loader.abandon(path)
      pending.erase(path)
    var holder:Node3D=room.root
    if holder.get_child_count():
@@ -148,5 +148,5 @@ func _walk_stream_step(_delta:float,deadline:int)->void:
 
 
 func _exit_tree()->void:
- for path:String in pending:preload("res://resource_queue_v40.gd").abandon(path)
+ for path:String in pending:Loader.abandon(path)
  pending.clear()

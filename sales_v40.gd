@@ -309,7 +309,7 @@ func install_store(store:Dictionary)->void:
   var path:=part_path(store.id,i)
   var packed:PackedScene
   if loads.has(path):
-   packed=ImportQueueV40.take(path)
+   packed=ImportQueueV40.take_forced(path)
    loads.erase(path)
   else:packed=load(path)
   if packed==null:
