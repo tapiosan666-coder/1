@@ -40,5 +40,6 @@ func _initialize() -> void:
    if item.boarding != expected_boarding or absf(d.cross(axis))>.005 or absf(d.dot(axis)-(comb_s if upper else -comb_s))>.005 or item.travel_vector.dot(axis)*heading<.999:
     errors.append("Position or direction: " + key)
  if flight_list.size()!=42 or available.size()!=84:errors.append("Flight inventory")
+ if unavailable!=0:errors.append("Retired shaft shown on the public guide")
  print(JSON.stringify({"flight_count":flight_list.size(),"physical_ends":available.size(),"unavailable_mentions":unavailable,"errors":errors}))
  quit(0 if errors.is_empty() else 1)

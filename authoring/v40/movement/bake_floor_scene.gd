@@ -1,8 +1,8 @@
 extends SceneTree
 # Developer-side bake. No triangulation, solid reconstruction or rail generation
 # is performed during player streaming.
-var deck_shader=preload("res://mall_floor_v29.gdshader")
-var mat_by_wing:Dictionary={}
+var finishes:Dictionary={}
+var local_finish:Dictionary={}
 var fascia_mat:StandardMaterial3D
 var shoe_mat:StandardMaterial3D
 var pane_mat:StandardMaterial3D
@@ -11,7 +11,6 @@ var site:=Node3D.new()
 var tools:Array=[]
 var counts:PackedInt32Array=[]
 var collision:=PackedVector3Array()
-var wing_shader:Material
 var anchor:Vector3
 func _initialize()->void:call_deferred("bake")
 func metal(tint:String,metallic:float,roughness:float)->StandardMaterial3D:
@@ -25,7 +24,15 @@ func tri(k:int,a:Vector3,b:Vector3,c:Vector3,collides:bool=true)->void:
  if normal.is_zero_approx():return
  counts[k]+=1
  for v:Vector3 in [a,b,c]:
-  st.set_normal(normal);st.set_uv(Vector2(v.x+anchor.x,v.z+anchor.z));st.add_vertex(v)
+  var pos:=v
+  var xz:=Vector2(v.x+anchor.x,v.z+anchor.z)
+  var uv:=xz
+  if k==0 and not local_finish.is_empty():
+   var m:Array=local_finish.uv_xz_affine
+   uv=Vector2(xz.x*m[0][0]+xz.y*m[1][0]+m[2][0],xz.x*m[0][1]+xz.y*m[1][1]+m[2][1])
+  if k in [0,1] and not local_finish.is_empty() and absf(v.y-.005)<.0001:
+   pos.y=float(local_finish.height_m)
+  st.set_normal(normal);st.set_uv(uv);st.add_vertex(pos)
  if collides:collision.append_array(PackedVector3Array([a,b,c]))
 func quad(k:int,a:Vector3,b:Vector3,c:Vector3,d:Vector3,collides:bool=true)->void:
  tri(k,a,b,c,collides);tri(k,a,c,d,collides)
@@ -43,7 +50,10 @@ func add_row(row:Dictionary)->void:
  body.name="Station_"+str(row.id)
  body.position=Vector3(row.anchor[0],row.y,row.anchor[1]);anchor=body.position
  site.add_child(body);body.owner=site
- var mats:Array=[mat_by_wing[row.wing],fascia_mat,shoe_mat,pane_mat,cap_mat]
+ local_finish=finishes.get(row.id,{})
+ assert(row.floor.is_empty() or not local_finish.is_empty())
+ var floor_material:Material=load(local_finish.material) if not local_finish.is_empty() else fascia_mat
+ var mats:Array=[floor_material,fascia_mat,shoe_mat,pane_mat,cap_mat]
  tools=[];counts=PackedInt32Array([0,0,0,0,0])
  collision=PackedVector3Array()
  for mat:Material in mats:
@@ -53,6 +63,8 @@ func add_row(row:Dictionary)->void:
   tri(0,a,b,c)
   var thick:=Vector3.DOWN*.235
   tri(1,a+thick,c+thick,b+thick)
+ for face:Array in row.get("finish_only",[]):
+  tri(0,point(face[0],.005),point(face[1],.005),point(face[2],.005),false)
  for t:Array in row.get("lap",[]):
   tri(0,point(t[0],-.008),point(t[1],-.008),point(t[2],-.008))
  for contour:Array in row.fascia:
@@ -75,6 +87,7 @@ func add_row(row:Dictionary)->void:
  for i in tools.size():
   if counts[i]==0:continue
   var st:SurfaceTool=tools[i]
+  if i==0:st.generate_tangents()
   st.index();st.commit(mesh)
  var instance:=MeshInstance3D.new()
  instance.name="SlabSoffitAndGuard"
@@ -85,9 +98,7 @@ func add_row(row:Dictionary)->void:
  var shape:=CollisionShape3D.new();shape.shape=solid
  body.add_child(shape);shape.owner=site
 func bake()->void:
- var wings:=["A","B","C"]
- for i in wings.size():
-  var mat:=ShaderMaterial.new();mat.shader=deck_shader;mat.set_shader_parameter("wing",i);mat_by_wing[wings[i]]=mat
+ finishes=JSON.parse_string(FileAccess.get_file_as_string("res://source/v40_stream/es_floor_finishes.json"))
  fascia_mat=metal("#c6c5be",.09,.70)
  shoe_mat=metal("#37464a",.61,.32)
  cap_mat=metal("#9babad",.69,.28)

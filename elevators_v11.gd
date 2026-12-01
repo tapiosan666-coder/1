@@ -44,10 +44,13 @@ func update_display(r:Dictionary) -> void:
  if r.state in ["moving","closing"]:
   text+=("  ▲  " if int(r.target)>int(r.current) else "  ▼  ")+str(r.data.stops[r.target].label)
  if lcd.text!=text:lcd.text=text
-func boxnode(size:Vector3,pos:Vector3,material:Material,parent:Node3D,collision:bool=true)->void:
- var mesh=MeshInstance3D.new();mesh.mesh=shared_box(size,material);mesh.position=pos;parent.add_child(mesh)
+func boxnode(size:Vector3,pos:Vector3,material:Material,parent:Node3D,collision:bool=true,part:String="")->void:
+ var mesh=MeshInstance3D.new()
+ if not part.is_empty():mesh.name=part
+ mesh.mesh=shared_box(size,material);mesh.position=pos;parent.add_child(mesh)
  if collision:
-  var col=CollisionShape3D.new();
+  var col=CollisionShape3D.new()
+  if not part.is_empty():col.name=part+"Collision"
   if not surface_shapes.has(size):
    var shape:=BoxShape3D.new();shape.size=size;surface_shapes[size]=shape
   col.shape=surface_shapes[size];col.position=pos;parent.add_child(col)
@@ -91,6 +94,11 @@ func build_shaft(d:Dictionary,tangent:Vector3,n:Vector3)->void:
  var door_local=body.to_local(Vector3(d.door_xz[0],0,d.door_xz[2]));var front:float=door_local.z;var back:float=dep*.5+.10;var length:float=back-front
  for side in [-1,1]:boxnode(Vector3(.16,high-low,length+.16),Vector3(side*(w*.5+.08),(high+low)*.5,(front+back)*.5),mats.wall_taupe,body)
  boxnode(Vector3(w+.32,high-low,.16),Vector3(0,(high+low)*.5,back+.08),mats.wall_taupe,body)
+ # A permanent headhouse roof spans only the top of the enclosed hoistway.
+ # Its underside meets the full-height walls, above the highest cabin roof.
+ var cover_front:=front-.14
+ var cover_back:=back+.20
+ boxnode(Vector3(w+.40,.14,cover_back-cover_front),Vector3(0.,high+.07,(cover_front+cover_back)*.5),mats.metal,body,true,"ShaftRoof")
  var clear:float=d.door_width
  for side in [-1,1]:boxnode(Vector3((w-clear)*.5,high-low,.20),Vector3(side*(w+clear)*.25,(high+low)*.5,front),mats.wall_taupe,body)
  for i in range(d.stops.size()):

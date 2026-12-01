@@ -77,6 +77,22 @@ def guard_key(wing,level,edge):
  return (wing,level,tuple(sorted(tuple(pt) for pt in edge)))
 existing_path=Path(__file__).with_name('v40_existing_guard_faces.json')
 existing={guard_key(*record) for record in json.loads(existing_path.read_text())}
+import gzip
+from shapely import from_wkb
+with gzip.open(Path(__file__).with_name('v40_native_tile_coverage.json.gz'),'rt') as coverage_input:
+ native_finish={name:from_wkb(wkb) for name,wkb in json.load(coverage_input).items()}
+retired_frames=defaultdict(list)
+for m in moves['moves']:
+ e=m['before']
+ if e['direction']!='UP':continue
+ mate=before[e['id'][:-2]+'DOWN']
+ for key in ['low','high']:
+  retired_frames[ykey(fields(e)[0],level(e,key))].append(station(e,mate))
+for slot in js('source/v40_stream/retired_es_slots.json'):
+ if 'UP' not in slot['id']:continue
+ name=slot['id'].removesuffix('-B1-1F').removesuffix('-3F-RF')
+ e=historical[name];mate=historical[name[:-2]+'DOWN']
+ retired_frames[ykey(fields(e)[0],slot['y'])].append(station(e,mate))
 root=[];summary=[]
 for k in sorted(set(bands)|set(intended)):
  w,y=k
@@ -123,6 +139,37 @@ for k in sorted(set(bands)|set(intended)):
     inset=.07
     rails.append(points([(a[0]+nx*inset*sign,a[1]+nz*inset*sign),(b[0]+nx*inset*sign,b[1]+nz*inset*sign)]))
   rails=[edge for edge in rails if guard_key(w,y,edge) not in existing]
+  # At a vacated terminal the horizontal steel landing could simultaneously
+  # supply native support AND its visible floor. After removing that plate,
+  # the old physical-plane difference alone leaves a window into the storey
+  # below. Re-deck both comb footprints in the original floor material.
+  extra=[]
+  for mv in moves['moves']:
+   e=mv['before']
+   if e['direction']!='UP' or fields(e)[0]!=w or y not in [level(e,'low'),level(e,'high')]:continue
+   mate=before[e['id'][:-2]+'DOWN']
+   h=e['run_m']*.5
+   for side in [-1,1]:
+    lo,hi=sorted([side*(h-.06),side*(h+1.70)])
+    tongues=rect(e,-1.2,1.2,lo,hi).union(rect(mate,-1.2,1.2,lo,hi)).convex_hull
+    if e['id']=='CE12-UP':
+     # This machine stood in an outdoor courtyard. Rejoin just the two
+     # balcony tongues at their upper lip; retain the void over its lawn.
+     if y!=level(e,'high') or side<0:continue
+     balcony=tongues.intersection(near)
+     if balcony.is_empty:continue
+     extra.append(balcony)
+     ring=list(tongues.exterior.coords)
+     for a,b in zip(ring,ring[1:]):
+      along=(a[1]+b[1])*.5-e['c'][2]
+      if along>h+1.69:continue
+      rails.append(points([a,b]))
+    else:extra.append(tongues.intersection(near).difference(courts).difference(openings))
+  coverage=surface(extra)
+  apron=coverage.difference(patch)
+  resurfaced=apron.intersection(native).area
+  new_area=apron.difference(native).area
+  patch=surface([patch,apron])
   tris=[];sides=[];lap=[]
   for g in polygons(patch):
    for tri in get_parts(constrained_delaunay_triangles(g)):
@@ -141,9 +188,25 @@ for k in sorted(set(bands)|set(intended)):
     lap.append(points(vs[:3]))
   if not tris and not rails:continue
   id=f'{w}_{str(y).replace(".","p").replace("-","m")}_{station_no}'
+  # The old glass shoe penetrated the finish beyond the slab cut.
+  # Construct only the part of the missing finish adjoining real tiles;
+  # keep the existing support and the original courtyard boundary.
+  tile=[];tile_area=0.
+  if id in native_finish and retired_frames[k]:
+   old_frame=surface(retired_frames[k]).boundary.buffer(.49,join_style='mitre')
+   neighboring_tile=native_finish[id]
+   gap=old_frame.intersection(near).intersection(native).difference(courts).difference(openings)
+   gap=gap.intersection(neighboring_tile.buffer(.48,join_style='mitre')).difference(patch).difference(neighboring_tile)
+   for part in polygons(gap):
+    if part.area<.002:continue
+    tile_area+=part.area
+    for tri in get_parts(constrained_delaunay_triangles(part)):
+     vs=list(tri.exterior.coords)
+     if not tri.exterior.is_ccw:vs.reverse()
+     tile.append(points(vs[:3]))
   pt=near.centroid
-  root.append(dict(id=id,wing=w,y=y,anchor=[round(pt.x,2),round(pt.y,2)],floor=tris,lap=lap,fascia=sides,guard=rails))
-  summary.append(dict(id=id,wing=w,y=y,area_m2=round(patch.area,2),guard_segments=len(rails),terminal_intersection_m=round(sum(LineString(x).intersection(portals).length for x in rails),3)))
+  root.append(dict(id=id,wing=w,y=y,anchor=[round(pt.x,2),round(pt.y,2)],floor=tris,lap=lap,fascia=sides,guard=rails,finish_only=tile))
+  summary.append(dict(id=id,wing=w,y=y,area_m2=round(patch.area-resurfaced,2),resurfaced_terminal_m2=round(resurfaced,2),relaid_base_tile_m2=round(tile_area,3),guard_segments=len(rails),terminal_intersection_m=round(sum(LineString(x).intersection(portals).length for x in rails),3)))
 (source/'es_floor_surfaces.json').write_text(json.dumps(root,separators=(',',':'))+'\n')
 (source/'es_floor_restorations.json').write_text(json.dumps(summary,indent=1)+'\n')
 print(len(root),'per-floor station areas',round(sum(r['area_m2']for r in summary),2),'restored square metres',sum(r['guard_segments']for r in summary),'guard segments')

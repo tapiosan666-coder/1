@@ -151,6 +151,14 @@ func _physics_process(dt:float)->void:
    velocity.x+=conveyor.x;velocity.z+=conveyor.z
    if is_on_floor():
     var active_slope=slope if on_incline else 0.0
+    # The toe of the capsule reaches a slope before its centre passes the
+    # drawn comb. Use the actual supporting tread plane at either seam.
+    if absf(absf(s)-half)<=BODY_RADIUS:
+     var support_normal:=get_floor_normal()
+     if support_normal.y>.75:
+      var contact_grade:float=-support_normal.dot(u)/support_normal.y
+      if contact_grade>=-.02 and contact_grade<=slope+.035:
+       active_slope=clampf(contact_grade,0.,slope)
     velocity.y=(velocity.x*u.x+velocity.z*u.z)*active_slope
    # Rise comes from slope contact via move_and_slide. Gravity / snap retains contact.
    belt_id=e.id;break

@@ -63,10 +63,17 @@ def main():
     floors=json.loads(args.original.read_text())
     repairs=json.loads(args.slabs.read_text())
     design=json.loads(args.movement.read_text())
+    project = Path(__file__).resolve().parents[3]
+    retired = {r['id'] for r in json.loads((project/'source/v12/es-unbuilt-guards.json').read_text())
+               if r.get('not_implemented')}
     for floor in floors:
         wing, height=floor["wing"],floor["height"]
         if wing not in ("A","B","C"):
             continue
+        # These fenced proposals were formally retired; the public guide shows the
+        # repaired lobby floor and the available lift/stair route at these points.
+        floor['items'] = [i for i in floor['items'] if not (
+            i['kind']=='エスカレーター' and not i['implemented'] and i['id'] in retired)]
         restored=to_plan([Polygon(t) for r in repairs if r["wing"]==wing and abs(r["y"]-height)<.005 for t in r["floor"]])
         apertures=to_plan([cut(row['after'],design['cut']) for row in design['moves']
                            if row['after'].get('wing','B')==wing and abs(row['after']['high_y']-height)<.005])

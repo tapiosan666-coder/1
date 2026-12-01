@@ -49,6 +49,13 @@ func flight_masks(m:Dictionary,new:bool,cut:Dictionary):
  var max_ramp:=Plane(axis.normalized(),(axis.dot(c)+r*.5+1.38)/axis.length())
  var min_ramp:=Plane(-axis.normalized(),(-axis.dot(c)-r*.5+1.05)/axis.length())
  prism(c,u,-h-1.58,h+1.58,1.32,.034,r-.07,[max_ramp,min_ramp])
+ # The retired comb plates share the level's top plane with tiled decking.
+ # Only the original brush-metal face is cut here; structural floor at identical
+ # height and landing plates belonging to installed banks stay.
+ for end:float in [-1.,1.]:
+  var terminal_y:=r if end>0.0 else 0.0
+  prism(c,u,end*(h+.77)-1.05,end*(h+.77)+1.05,1.28,terminal_y-.08,terminal_y+.14)
+  masks.back()["only_material"]="m39.res"
  # Upper shaft perimeter including the accessible flared end on the original plan.
  prism(c,u,-h-1.58,h+1.58,1.48,r+.035,r+1.34)
  # Original below-floor truss noses can project into the repaired shaft.
@@ -61,10 +68,31 @@ func nearby(b:AABB, choices:Array)->Array:
  return selected
 
 func bake()->void:
+ # The dummy RenderingServer returns identity transforms and empty batch data.
+ # A dummy bake silently leaves the old glass and escalator case in the mall.
+ if RenderingServer.get_video_adapter_name().strip_edges() in ["","Dummy"]:
+  push_error("Bake under a Vulkan/GL display (Linux: X11 + Mesa llvmpipe also works). A real MultiMesh buffer is required.")
+  quit(3)
+  return
+ RenderingServer.set_render_loop_enabled(false)
  var design:Dictionary=read_json("res://source/v40_stream/movement_es.json")
  for row:Dictionary in design.moves:
   flight_masks(row.before,false,design.cut)
   flight_masks(row.after,true,design.cut)
+ # Merged twin-machine skins span across the central spine. Remove their
+ # real contours at the retired lower and upper floors, retaining flat finishes.
+ for row:Dictionary in design.moves:
+  if not str(row.id).ends_with("-UP"):continue
+  var e:Dictionary=row.before
+  for other:Dictionary in design.moves:
+   if other.id!=str(row.id).trim_suffix("-UP")+"-DOWN":continue
+   var mate:Dictionary=other.before
+   var c:=Vector3((e.c[0]+mate.c[0])*.5,e.low_y,(e.c[2]+mate.c[2])*.5)
+   var u:=Vector3(e.u[0],0,e.u[1]).normalized()
+   var w:=Vector2(e.c[0]-mate.c[0],e.c[2]-mate.c[2]).length()*.5+1.83
+   var half:=float(e.run_m)*.5
+   prism(c,u,-half-2.15,half+2.15,w,-.035,e.rise_m+1.85)
+   masks.back()["preserve_levels"]=[float(e.low_y),float(e.high_y)]
  var old_slots:="res://source/v40_stream/retired_es_slots.json"
  if FileAccess.file_exists(old_slots):
   for slot:Dictionary in read_json(old_slots):
@@ -73,13 +101,16 @@ func bake()->void:
   # extending BETWEEN the two slots. Remove both end caps across that seam.
   var historic:Array=read_json(old_slots)
   for slot:Dictionary in historic:
-   if not str(slot.id).ends_with("UP-3F-RF"):continue
+   if not (str(slot.id).ends_with("UP-3F-RF") or str(slot.id).ends_with("UP-B1-1F")):continue
    var mate_id:=str(slot.id).replace("-UP-","-DOWN-")
    for mate:Dictionary in historic:
     if mate.id!=mate_id:continue
     var c:=Vector3((slot.c[0]+mate.c[0])*.5,slot.y,(slot.c[1]+mate.c[1])*.5)
     var u:=Vector3(slot.u[0],0,slot.u[1]).normalized()
     var w:=float(slot.half_width)+Vector2(slot.c[0]-mate.c[0],slot.c[1]-mate.c[1]).length()*.5+.15
+    prism(c,u,-float(slot.half_length)-.9,float(slot.half_length)+.9,w+.42,-.04,1.94)
+    masks.back()["preserve_levels"]=[c.y]
+    masks.back()["old_info_board"]=true
     for end:float in [-1.,1.]:
      prism(c,u,end*float(slot.half_length)-.85,end*float(slot.half_length)+.85,w,-.04,1.38)
      masks.back()["min_face_top"]=c.y+.002
@@ -91,10 +122,14 @@ func bake()->void:
  var zones:Array=read_json("res://assets/v30/world/index.json").zones
  DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
  for z:Dictionary in zones:
-  if not z.tier in ["shell","physics"]:continue
+  if not z.tier in ["shell","physics","interior","detail"]:continue
   # v30 replicated each large collision face into EVERY intersected tile,
   # including distant cells. Inspect actual physics geometry in all cells.
   var relevant:Array=masks if z.tier=="physics" else nearby(AABB(Vector3(z.x*48,-10,z.z*48),Vector3(48,35,48)).grow(.002),masks)
+  if z.tier in ["interior","detail"]:
+   # The v12 free-standing "unbuilt escalator" signs were baked into the
+   # furniture tier, independently of the glazed enclosure in the shell.
+   relevant=relevant.filter(func(m): return m.get("old_info_board",false))
   if relevant.is_empty():continue
   var path:String=override_paths.get(z.id,prep.get(z.id,z.path))
   if clean.has(z.id):
@@ -114,6 +149,10 @@ func bake()->void:
       if replacement==null:child.free()
       else:child.mesh=replacement
    elif child is MultiMeshInstance3D:trim_multimesh(root,child,relevant)
+   elif child is Label3D and z.tier=="detail":
+    for m:Dictionary in relevant:
+     if m.get("old_info_board",false) and m.bounds.has_point(child.position):
+      child.free();edited+=1;break
    elif child is StaticBody3D:
     for col in child.get_children():
      if col is CollisionShape3D and not col.disabled and col.shape!=null:trim_shape(child,col,relevant)
@@ -171,7 +210,9 @@ func trim_mesh(source:Mesh,xf:Transform3D,relevant:Array):
  var surfaces:Array=[];var changed:=false
  for i:int in source.get_surface_count():
   var arr:=source.surface_get_arrays(i)
-  var trimmed=trim_arrays(arr,xf,relevant)
+  var material:=source.surface_get_material(i)
+  var kind:=material.resource_path.get_file() if material!=null else ""
+  var trimmed=trim_arrays(arr,xf,relevant,kind)
   if trimmed!=null:changed=true;totals.surfaces+=1
   surfaces.append(trimmed)
  if not changed:return source
@@ -192,7 +233,30 @@ func trim_multimesh(root:Node,n:MultiMeshInstance3D,relevant:Array):
   var tr:=n.transform*m.get_instance_transform(i)
   var candidates:=nearby((tr*m.mesh.get_aabb()).grow(.003),relevant)
   if candidates.is_empty():unchanged.append(i);continue
-  var mesh=trim_mesh(m.mesh,tr,candidates)
+  var mesh:Mesh=m.mesh
+  var bounds:AABB=tr*m.mesh.get_aabb()
+  var equipment:=false
+  for mask:Dictionary in candidates:
+   if not mask.has("preserve_levels"):continue
+   var fits:=true
+   # Rotated source-mesh AABBs are larger than the authored shape. Test vertices
+   # in the world-space mask, since these resources also occur at active units.
+   for j:int in mesh.get_surface_count():
+    var material:=mesh.surface_get_material(j)
+    var src:=material.resource_path.get_file() if material!=null else ""
+    if src not in ["m2.res","m5.res","m39.res","m57.res","m58.res","m9.res"] and not mask.get("old_info_board",false):
+     fits=false;break
+    var verts:PackedVector3Array=mesh.surface_get_arrays(j)[Mesh.ARRAY_VERTEX]
+    for v:Vector3 in verts:
+     var wp:=tr*v
+     for pl:Plane in mask.planes:
+      if pl.distance_to(wp)>.012:fits=false;break
+     if not fits:break
+    if not fits:break
+   if fits:equipment=true;break
+  if equipment:
+   mesh=null;edited+=1
+  else:mesh=trim_mesh(m.mesh,tr,candidates)
   if mesh==m.mesh:unchanged.append(i);continue
   split=true;totals.instances+=1
   if mesh!=null:
@@ -200,7 +264,16 @@ func trim_multimesh(root:Node,n:MultiMeshInstance3D,relevant:Array):
    piece.mesh=mesh;piece.material_override=n.material_override;piece.transform=tr
    piece.cast_shadow=n.cast_shadow;piece.layers=n.layers
    piece.visibility_range_end=n.visibility_range_end;piece.visibility_range_end_margin=n.visibility_range_end_margin
-   root.add_child(piece);piece.owner=root
+   piece.gi_mode=n.gi_mode;piece.visibility_range_begin=n.visibility_range_begin;piece.visibility_range_begin_margin=n.visibility_range_begin_margin
+   piece.visibility_range_fade_mode=n.visibility_range_fade_mode;piece.extra_cull_margin=n.extra_cull_margin
+   if m.use_colors or m.use_custom_data:
+    var batch:=MultiMesh.new();batch.transform_format=m.transform_format;batch.use_colors=m.use_colors;batch.use_custom_data=m.use_custom_data
+    batch.mesh=mesh;batch.instance_count=1;batch.set_instance_transform(0,Transform3D.IDENTITY)
+    if m.use_colors:batch.set_instance_color(0,m.get_instance_color(i))
+    if m.use_custom_data:batch.set_instance_custom_data(0,m.get_instance_custom_data(i))
+    var inst:=n.duplicate() as MultiMeshInstance3D
+    inst.multimesh=batch;inst.transform=tr;root.add_child(inst);inst.owner=root;piece.free()
+   else:root.add_child(piece);piece.owner=root
  if not split:return
  if unchanged.is_empty():n.free();return
  var fresh:=MultiMesh.new();fresh.transform_format=m.transform_format
@@ -249,7 +322,7 @@ func new_vertex(a:Array,index:Vector3i,w:Vector3)->int:
   a[Mesh.ARRAY_TANGENT]=ta
  return dst
 
-func trim_arrays(arr:Array,xf:Transform3D,relevant:Array):
+func trim_arrays(arr:Array,xf:Transform3D,relevant:Array,material_name:String=""):
  var points:PackedVector3Array=arr[Mesh.ARRAY_VERTEX]
  var ids:PackedInt32Array=arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX]!=null else PackedInt32Array()
  var count:int=ids.size() if not ids.is_empty() else points.size()
@@ -266,6 +339,17 @@ func trim_arrays(arr:Array,xf:Transform3D,relevant:Array):
   var polys:Array=[PackedVector3Array([Vector3.RIGHT,Vector3.UP,Vector3.BACK])]
   var hit:=false
   for m:Dictionary in selections:
+   if m.has("only_material") and m.only_material!=material_name:continue
+   if m.has("preserve_levels"):
+    var top:=maxf(a.y,maxf(b.y,c.y))
+    var bottom:=minf(a.y,minf(b.y,c.y))
+    var is_floor:=false
+    # Coplanar slab/tile surfaces stay. The old flat comb/step plate is
+    # retired separately by whole-instance identity (it lies on that plane).
+    if top-bottom<.004:
+     for h:float in m.preserve_levels:
+      if absf(top-h)<.055:is_floor=true
+    if is_floor:continue
    if m.has("min_face_top") and maxf(a.y,maxf(b.y,c.y))<m.min_face_top:continue
    var next:Array=[]
    for poly:PackedVector3Array in polys:
