@@ -1,0 +1,1162 @@
+{
+  "version": 1,
+  "cut": {
+    "side": 1.04,
+    "start": -1.4,
+    "end_extra": 0.05
+  },
+  "moves": [
+    {
+      "id": "E2-23-UP",
+      "before": {
+        "c": [
+          23.0,
+          5.525,
+          17.0
+        ],
+        "direction": "UP",
+        "high_y": 10.875,
+        "id": "E2-23-UP",
+        "landing_width_m": 3.6,
+        "levels": [
+          1.0,
+          2.0
+        ],
+        "low_y": 5.525,
+        "rise_m": 5.35,
+        "run_m": 11.8,
+        "shaft_width_m": 2.4,
+        "test_end": [
+          23.0,
+          10.875,
+          23.7
+        ],
+        "test_start": [
+          23.0,
+          5.525,
+          10.3
+        ],
+        "tread_width_m": 1.32,
+        "u": [
+          0.0,
+          1.0
+        ]
+      },
+      "after": {
+        "c": [
+          -17.5,
+          5.525,
+          17
+        ],
+        "direction": "UP",
+        "high_y": 10.875,
+        "id": "E2-23-UP",
+        "landing_width_m": 3.6,
+        "levels": [
+          1.0,
+          2.0
+        ],
+        "low_y": 5.525,
+        "rise_m": 5.35,
+        "run_m": 11.8,
+        "shaft_width_m": 2.4,
+        "test_end": [
+          -17.5,
+          10.875,
+          9.2
+        ],
+        "test_start": [
+          -17.5,
+          5.525,
+          24.8
+        ],
+        "tread_width_m": 1.32,
+        "u": [
+          0,
+          -1
+        ],
+        "interchange_v40": true
+      }
+    },
+    {
+      "id": "E2-23-DOWN",
+      "before": {
+        "c": [
+          19.0,
+          5.525,
+          17.0
+        ],
+        "direction": "DOWN",
+        "high_y": 10.875,
+        "id": "E2-23-DOWN",
+        "landing_width_m": 3.6,
+        "levels": [
+          1.0,
+          2.0
+        ],
+        "low_y": 5.525,
+        "rise_m": 5.35,
+        "run_m": 11.8,
+        "shaft_width_m": 2.4,
+        "test_end": [
+          19.0,
+          10.875,
+          23.7
+        ],
+        "test_start": [
+          19.0,
+          5.525,
+          10.3
+        ],
+        "tread_width_m": 1.32,
+        "u": [
+          0.0,
+          1.0
+        ]
+      },
+      "after": {
+        "c": [
+          -14.95,
+          5.525,
+          17
+        ],
+        "direction": "DOWN",
+        "high_y": 10.875,
+        "id": "E2-23-DOWN",
+        "landing_width_m": 3.6,
+        "levels": [
+          1.0,
+          2.0
+        ],
+        "low_y": 5.525,
+        "rise_m": 5.35,
+        "run_m": 11.8,
+        "shaft_width_m": 2.4,
+        "test_end": [
+          -14.95,
+          10.875,
+          9.2
+        ],
+        "test_start": [
+          -14.95,
+          5.525,
+          24.8
+        ],
+        "tread_width_m": 1.32,
+        "u": [
+          0,
+          -1
+        ],
+        "interchange_v40": true
+      }
+    },
+    {
+      "id": "E3-23-UP",
+      "before": {
+        "c": [
+          169.71442,
+          5.525,
+          23.46791
+        ],
+        "direction": "UP",
+        "high_y": 10.875,
+        "id": "E3-23-UP",
+        "landing_width_m": 3.6,
+        "levels": [
+          1.0,
+          2.0
+        ],
+        "low_y": 5.525,
+        "rise_m": 5.35,
+        "run_m": 11.8,
+        "shaft_width_m": 2.4,
+        "test_end": [
+          174.84692,
+          10.875,
+          19.16123
+        ],
+        "test_start": [
+          164.58193,
+          5.525,
+          27.77459
+        ],
+        "tread_width_m": 1.32,
+        "u": [
+          0.7660444,
+          -0.6427876
+        ]
+      },
+      "after": {
+        "c": [
+          150.178,
+          5.525,
+          -29.803
+        ],
+        "direction": "UP",
+        "high_y": 10.875,
+        "id": "E3-23-UP",
+        "landing_width_m": 3.6,
+        "levels": [
+          1.0,
+          2.0
+        ],
+        "low_y": 5.525,
+        "rise_m": 5.35,
+        "run_m": 11.8,
+        "shaft_width_m": 2.4,
+        "test_end": [
+          143.423,
+          10.875,
+          -25.903
+        ],
+        "test_start": [
+          156.933,
+          5.525,
+          -33.703
+        ],
+        "tread_width_m": 1.32,
+        "u": [
+          -0.8660254038,
+          0.5
+        ],
+        "interchange_v40": true
+      }
+    },
+    {
+      "id": "E3-23-DOWN",
+      "before": {
+        "c": [
+          172.28558,
+          5.525,
+          26.53209
+        ],
+        "direction": "DOWN",
+        "high_y": 10.875,
+        "id": "E3-23-DOWN",
+        "landing_width_m": 3.6,
+        "levels": [
+          1.0,
+          2.0
+        ],
+        "low_y": 5.525,
+        "rise_m": 5.35,
+        "run_m": 11.8,
+        "shaft_width_m": 2.4,
+        "test_end": [
+          177.41807,
+          10.875,
+          22.22541
+        ],
+        "test_start": [
+          167.15308,
+          5.525,
+          30.83877
+        ],
+        "tread_width_m": 1.32,
+        "u": [
+          0.7660444,
+          -0.6427876
+        ]
+      },
+      "after": {
+        "c": [
+          151.453,
+          5.525,
+          -27.595
+        ],
+        "direction": "DOWN",
+        "high_y": 10.875,
+        "id": "E3-23-DOWN",
+        "landing_width_m": 3.6,
+        "levels": [
+          1.0,
+          2.0
+        ],
+        "low_y": 5.525,
+        "rise_m": 5.35,
+        "run_m": 11.8,
+        "shaft_width_m": 2.4,
+        "test_end": [
+          144.698,
+          10.875,
+          -23.695
+        ],
+        "test_start": [
+          158.208,
+          5.525,
+          -31.495
+        ],
+        "tread_width_m": 1.32,
+        "u": [
+          -0.8660254038,
+          0.5
+        ],
+        "interchange_v40": true
+      }
+    },
+    {
+      "id": "A-E1--1-UP",
+      "before": {
+        "c": [
+          343.0,
+          -5.35,
+          -57.0
+        ],
+        "direction": "UP",
+        "high_y": 0.0,
+        "id": "A-E1--1-UP",
+        "levels": [
+          -1.0,
+          0.0
+        ],
+        "low_y": -5.35,
+        "rise_m": 5.35,
+        "run_m": 11.8,
+        "shaft_width_m": 2.4,
+        "test_end": [
+          349.7,
+          0.0,
+          -57.0
+        ],
+        "test_start": [
+          336.3,
+          -5.35,
+          -57.0
+        ],
+        "tread_width_m": 1.32,
+        "u": [
+          1.0,
+          0.0
+        ],
+        "wing": "A"
+      },
+      "after": {
+        "c": [
+          330,
+          -5.35,
+          -32.2
+        ],
+        "direction": "UP",
+        "high_y": 0.0,
+        "id": "A-E1--1-UP",
+        "levels": [
+          -1.0,
+          0.0
+        ],
+        "low_y": -5.35,
+        "rise_m": 5.35,
+        "run_m": 11.8,
+        "shaft_width_m": 2.4,
+        "test_end": [
+          337.8,
+          0.0,
+          -32.2
+        ],
+        "test_start": [
+          322.2,
+          -5.35,
+          -32.2
+        ],
+        "tread_width_m": 1.32,
+        "u": [
+          1,
+          0
+        ],
+        "wing": "A",
+        "interchange_v40": true
+      }
+    },
+    {
+      "id": "A-E1--1-DOWN",
+      "before": {
+        "c": [
+          343.0,
+          -5.35,
+          -53.0
+        ],
+        "direction": "DOWN",
+        "high_y": 0.0,
+        "id": "A-E1--1-DOWN",
+        "levels": [
+          -1.0,
+          0.0
+        ],
+        "low_y": -5.35,
+        "rise_m": 5.35,
+        "run_m": 11.8,
+        "shaft_width_m": 2.4,
+        "test_end": [
+          349.7,
+          0.0,
+          -53.0
+        ],
+        "test_start": [
+          336.3,
+          -5.35,
+          -53.0
+        ],
+        "tread_width_m": 1.32,
+        "u": [
+          1.0,
+          0.0
+        ],
+        "wing": "A"
+      },
+      "after": {
+        "c": [
+          330,
+          -5.35,
+          -29.65
+        ],
+        "direction": "DOWN",
+        "high_y": 0.0,
+        "id": "A-E1--1-DOWN",
+        "levels": [
+          -1.0,
+          0.0
+        ],
+        "low_y": -5.35,
+        "rise_m": 5.35,
+        "run_m": 11.8,
+        "shaft_width_m": 2.4,
+        "test_end": [
+          337.8,
+          0.0,
+          -29.65
+        ],
+        "test_start": [
+          322.2,
+          -5.35,
+          -29.65
+        ],
+        "tread_width_m": 1.32,
+        "u": [
+          1,
+          0
+        ],
+        "wing": "A",
+        "interchange_v40": true
+      }
+    },
+    {
+      "id": "A-E2--1-UP",
+      "before": {
+        "c": [
+          574.0,
+          -5.35,
+          -60.0
+        ],
+        "direction": "UP",
+        "high_y": 0.0,
+        "id": "A-E2--1-UP",
+        "levels": [
+          -1.0,
+          0.0
+        ],
+        "low_y": -5.35,
+        "rise_m": 5.35,
+        "run_m": 11.8,
+        "shaft_width_m": 2.4,
+        "test_end": [
+          580.7,
+          0.0,
+          -60.0
+        ],
+        "test_start": [
+          567.3,
+          -5.35,
+          -60.0
+        ],
+        "tread_width_m": 1.32,
+        "u": [
+          1.0,
+          0.0
+        ],
+        "wing": "A"
+      },
+      "after": {
+        "c": [
+          574,
+          -5.35,
+          -5.5
+        ],
+        "direction": "UP",
+        "high_y": 0.0,
+        "id": "A-E2--1-UP",
+        "levels": [
+          -1.0,
+          0.0
+        ],
+        "low_y": -5.35,
+        "rise_m": 5.35,
+        "run_m": 11.8,
+        "shaft_width_m": 2.4,
+        "test_end": [
+          566.2,
+          0.0,
+          -5.5
+        ],
+        "test_start": [
+          581.8,
+          -5.35,
+          -5.5
+        ],
+        "tread_width_m": 1.32,
+        "u": [
+          -1,
+          0
+        ],
+        "wing": "A",
+        "interchange_v40": true
+      }
+    },
+    {
+      "id": "A-E2--1-DOWN",
+      "before": {
+        "c": [
+          574.0,
+          -5.35,
+          -56.0
+        ],
+        "direction": "DOWN",
+        "high_y": 0.0,
+        "id": "A-E2--1-DOWN",
+        "levels": [
+          -1.0,
+          0.0
+        ],
+        "low_y": -5.35,
+        "rise_m": 5.35,
+        "run_m": 11.8,
+        "shaft_width_m": 2.4,
+        "test_end": [
+          580.7,
+          0.0,
+          -56.0
+        ],
+        "test_start": [
+          567.3,
+          -5.35,
+          -56.0
+        ],
+        "tread_width_m": 1.32,
+        "u": [
+          1.0,
+          0.0
+        ],
+        "wing": "A"
+      },
+      "after": {
+        "c": [
+          574,
+          -5.35,
+          -8.05
+        ],
+        "direction": "DOWN",
+        "high_y": 0.0,
+        "id": "A-E2--1-DOWN",
+        "levels": [
+          -1.0,
+          0.0
+        ],
+        "low_y": -5.35,
+        "rise_m": 5.35,
+        "run_m": 11.8,
+        "shaft_width_m": 2.4,
+        "test_end": [
+          566.2,
+          0.0,
+          -8.05
+        ],
+        "test_start": [
+          581.8,
+          -5.35,
+          -8.05
+        ],
+        "tread_width_m": 1.32,
+        "u": [
+          -1,
+          0
+        ],
+        "wing": "A",
+        "interchange_v40": true
+      }
+    },
+    {
+      "id": "A-E3-0-UP",
+      "before": {
+        "c": [
+          510.0,
+          0.0,
+          131.0
+        ],
+        "direction": "UP",
+        "high_y": 5.525,
+        "id": "A-E3-0-UP",
+        "levels": [
+          0.0,
+          1.0
+        ],
+        "low_y": 0.0,
+        "rise_m": 5.525,
+        "run_m": 11.8,
+        "shaft_width_m": 2.4,
+        "test_end": [
+          510.0,
+          5.525,
+          137.7
+        ],
+        "test_start": [
+          510.0,
+          0.0,
+          124.3
+        ],
+        "tread_width_m": 1.32,
+        "u": [
+          0.0,
+          1.0
+        ],
+        "wing": "A"
+      },
+      "after": {
+        "c": [
+          457.5,
+          0.0,
+          131
+        ],
+        "direction": "UP",
+        "high_y": 5.525,
+        "id": "A-E3-0-UP",
+        "levels": [
+          0.0,
+          1.0
+        ],
+        "low_y": 0.0,
+        "rise_m": 5.525,
+        "run_m": 11.8,
+        "shaft_width_m": 2.4,
+        "test_end": [
+          457.5,
+          5.525,
+          123.2
+        ],
+        "test_start": [
+          457.5,
+          0.0,
+          138.8
+        ],
+        "tread_width_m": 1.32,
+        "u": [
+          0,
+          -1
+        ],
+        "wing": "A",
+        "interchange_v40": true
+      }
+    },
+    {
+      "id": "A-E3-0-DOWN",
+      "before": {
+        "c": [
+          506.0,
+          0.0,
+          131.0
+        ],
+        "direction": "DOWN",
+        "high_y": 5.525,
+        "id": "A-E3-0-DOWN",
+        "levels": [
+          0.0,
+          1.0
+        ],
+        "low_y": 0.0,
+        "rise_m": 5.525,
+        "run_m": 11.8,
+        "shaft_width_m": 2.4,
+        "test_end": [
+          506.0,
+          5.525,
+          137.7
+        ],
+        "test_start": [
+          506.0,
+          0.0,
+          124.3
+        ],
+        "tread_width_m": 1.32,
+        "u": [
+          0.0,
+          1.0
+        ],
+        "wing": "A"
+      },
+      "after": {
+        "c": [
+          460.05,
+          0.0,
+          131
+        ],
+        "direction": "DOWN",
+        "high_y": 5.525,
+        "id": "A-E3-0-DOWN",
+        "levels": [
+          0.0,
+          1.0
+        ],
+        "low_y": 0.0,
+        "rise_m": 5.525,
+        "run_m": 11.8,
+        "shaft_width_m": 2.4,
+        "test_end": [
+          460.05,
+          5.525,
+          123.2
+        ],
+        "test_start": [
+          460.05,
+          0.0,
+          138.8
+        ],
+        "tread_width_m": 1.32,
+        "u": [
+          0,
+          -1
+        ],
+        "wing": "A",
+        "interchange_v40": true
+      }
+    },
+    {
+      "id": "A-E2-1-UP",
+      "before": {
+        "c": [
+          574.0,
+          5.525,
+          -60.0
+        ],
+        "direction": "UP",
+        "high_y": 10.875,
+        "id": "A-E2-1-UP",
+        "levels": [
+          1.0,
+          2.0
+        ],
+        "low_y": 5.525,
+        "rise_m": 5.35,
+        "run_m": 11.8,
+        "shaft_width_m": 2.4,
+        "test_end": [
+          580.7,
+          10.875,
+          -60.0
+        ],
+        "test_start": [
+          567.3,
+          5.525,
+          -60.0
+        ],
+        "tread_width_m": 1.32,
+        "u": [
+          1.0,
+          0.0
+        ],
+        "wing": "A"
+      },
+      "after": {
+        "c": [
+          574,
+          5.525,
+          -5.5
+        ],
+        "direction": "UP",
+        "high_y": 10.875,
+        "id": "A-E2-1-UP",
+        "levels": [
+          1.0,
+          2.0
+        ],
+        "low_y": 5.525,
+        "rise_m": 5.35,
+        "run_m": 11.8,
+        "shaft_width_m": 2.4,
+        "test_end": [
+          566.2,
+          10.875,
+          -5.5
+        ],
+        "test_start": [
+          581.8,
+          5.525,
+          -5.5
+        ],
+        "tread_width_m": 1.32,
+        "u": [
+          -1,
+          0
+        ],
+        "wing": "A",
+        "interchange_v40": true
+      }
+    },
+    {
+      "id": "A-E2-1-DOWN",
+      "before": {
+        "c": [
+          574.0,
+          5.525,
+          -56.0
+        ],
+        "direction": "DOWN",
+        "high_y": 10.875,
+        "id": "A-E2-1-DOWN",
+        "levels": [
+          1.0,
+          2.0
+        ],
+        "low_y": 5.525,
+        "rise_m": 5.35,
+        "run_m": 11.8,
+        "shaft_width_m": 2.4,
+        "test_end": [
+          580.7,
+          10.875,
+          -56.0
+        ],
+        "test_start": [
+          567.3,
+          5.525,
+          -56.0
+        ],
+        "tread_width_m": 1.32,
+        "u": [
+          1.0,
+          0.0
+        ],
+        "wing": "A"
+      },
+      "after": {
+        "c": [
+          574,
+          5.525,
+          -8.05
+        ],
+        "direction": "DOWN",
+        "high_y": 10.875,
+        "id": "A-E2-1-DOWN",
+        "levels": [
+          1.0,
+          2.0
+        ],
+        "low_y": 5.525,
+        "rise_m": 5.35,
+        "run_m": 11.8,
+        "shaft_width_m": 2.4,
+        "test_end": [
+          566.2,
+          10.875,
+          -8.05
+        ],
+        "test_start": [
+          581.8,
+          5.525,
+          -8.05
+        ],
+        "tread_width_m": 1.32,
+        "u": [
+          -1,
+          0
+        ],
+        "wing": "A",
+        "interchange_v40": true
+      }
+    },
+    {
+      "id": "A-E3-2-UP",
+      "before": {
+        "c": [
+          510.0,
+          10.875,
+          131.0
+        ],
+        "direction": "UP",
+        "high_y": 16.4,
+        "id": "A-E3-2-UP",
+        "levels": [
+          2.0,
+          3.0
+        ],
+        "low_y": 10.875,
+        "rise_m": 5.525,
+        "run_m": 11.8,
+        "shaft_width_m": 2.4,
+        "test_end": [
+          510.0,
+          16.4,
+          137.7
+        ],
+        "test_start": [
+          510.0,
+          10.875,
+          124.3
+        ],
+        "tread_width_m": 1.32,
+        "u": [
+          0.0,
+          1.0
+        ],
+        "wing": "A"
+      },
+      "after": {
+        "c": [
+          457.5,
+          10.875,
+          131
+        ],
+        "direction": "UP",
+        "high_y": 16.4,
+        "id": "A-E3-2-UP",
+        "levels": [
+          2.0,
+          3.0
+        ],
+        "low_y": 10.875,
+        "rise_m": 5.525,
+        "run_m": 11.8,
+        "shaft_width_m": 2.4,
+        "test_end": [
+          457.5,
+          16.4,
+          123.2
+        ],
+        "test_start": [
+          457.5,
+          10.875,
+          138.8
+        ],
+        "tread_width_m": 1.32,
+        "u": [
+          0,
+          -1
+        ],
+        "wing": "A",
+        "interchange_v40": true
+      }
+    },
+    {
+      "id": "A-E3-2-DOWN",
+      "before": {
+        "c": [
+          506.0,
+          10.875,
+          131.0
+        ],
+        "direction": "DOWN",
+        "high_y": 16.4,
+        "id": "A-E3-2-DOWN",
+        "levels": [
+          2.0,
+          3.0
+        ],
+        "low_y": 10.875,
+        "rise_m": 5.525,
+        "run_m": 11.8,
+        "shaft_width_m": 2.4,
+        "test_end": [
+          506.0,
+          16.4,
+          137.7
+        ],
+        "test_start": [
+          506.0,
+          10.875,
+          124.3
+        ],
+        "tread_width_m": 1.32,
+        "u": [
+          0.0,
+          1.0
+        ],
+        "wing": "A"
+      },
+      "after": {
+        "c": [
+          460.05,
+          10.875,
+          131
+        ],
+        "direction": "DOWN",
+        "high_y": 16.4,
+        "id": "A-E3-2-DOWN",
+        "levels": [
+          2.0,
+          3.0
+        ],
+        "low_y": 10.875,
+        "rise_m": 5.525,
+        "run_m": 11.8,
+        "shaft_width_m": 2.4,
+        "test_end": [
+          460.05,
+          16.4,
+          123.2
+        ],
+        "test_start": [
+          460.05,
+          10.875,
+          138.8
+        ],
+        "tread_width_m": 1.32,
+        "u": [
+          0,
+          -1
+        ],
+        "wing": "A",
+        "interchange_v40": true
+      }
+    },
+    {
+      "id": "CE12-UP",
+      "before": {
+        "c": [
+          107.0,
+          0.0,
+          -281.0
+        ],
+        "direction": "UP",
+        "high_y": 5.525,
+        "id": "CE12-UP",
+        "levels": [
+          0.0,
+          1.0
+        ],
+        "low_y": 0.0,
+        "rise_m": 5.525,
+        "run_m": 11.8,
+        "shaft_width_m": 2.4,
+        "test_end": [
+          107.0,
+          5.525,
+          -274.3
+        ],
+        "test_start": [
+          107.0,
+          0.0,
+          -287.7
+        ],
+        "tread_width_m": 1.32,
+        "u": [
+          0.0,
+          1.0
+        ],
+        "wing": "C"
+      },
+      "after": {
+        "c": [
+          -75.5,
+          0.0,
+          -368
+        ],
+        "direction": "UP",
+        "high_y": 5.525,
+        "id": "CE12-UP",
+        "levels": [
+          0.0,
+          1.0
+        ],
+        "low_y": 0.0,
+        "rise_m": 5.525,
+        "run_m": 11.8,
+        "shaft_width_m": 2.4,
+        "test_end": [
+          -83.3,
+          5.525,
+          -368.0
+        ],
+        "test_start": [
+          -67.7,
+          0.0,
+          -368.0
+        ],
+        "tread_width_m": 1.32,
+        "u": [
+          -1,
+          0
+        ],
+        "wing": "C",
+        "interchange_v40": true
+      }
+    },
+    {
+      "id": "CE12-DOWN",
+      "before": {
+        "c": [
+          103.0,
+          0.0,
+          -281.0
+        ],
+        "direction": "DOWN",
+        "high_y": 5.525,
+        "id": "CE12-DOWN",
+        "levels": [
+          0.0,
+          1.0
+        ],
+        "low_y": 0.0,
+        "rise_m": 5.525,
+        "run_m": 11.8,
+        "shaft_width_m": 2.4,
+        "test_end": [
+          103.0,
+          5.525,
+          -274.3
+        ],
+        "test_start": [
+          103.0,
+          0.0,
+          -287.7
+        ],
+        "tread_width_m": 1.32,
+        "u": [
+          0.0,
+          1.0
+        ],
+        "wing": "C"
+      },
+      "after": {
+        "c": [
+          -75.5,
+          0.0,
+          -370.55
+        ],
+        "direction": "DOWN",
+        "high_y": 5.525,
+        "id": "CE12-DOWN",
+        "levels": [
+          0.0,
+          1.0
+        ],
+        "low_y": 0.0,
+        "rise_m": 5.525,
+        "run_m": 11.8,
+        "shaft_width_m": 2.4,
+        "test_end": [
+          -83.3,
+          5.525,
+          -370.55
+        ],
+        "test_start": [
+          -67.7,
+          0.0,
+          -370.55
+        ],
+        "tread_width_m": 1.32,
+        "u": [
+          -1,
+          0
+        ],
+        "wing": "C",
+        "interchange_v40": true
+      }
+    }
+  ]
+}

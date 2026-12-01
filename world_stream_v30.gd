@@ -83,6 +83,7 @@ var boot_canvas_mask:int=1
 var prepared_signature:String=""
 var prepared_world:Dictionary={}
 var shell_overrides:Dictionary={}
+var movement_cells:Dictionary={}
 var clean_proof:Dictionary={}
 var safe_cells:Dictionary={}
 var live_bytes:=0
@@ -175,6 +176,7 @@ func scene_path(d: Dictionary) -> String:
    # Check only the selected source when first resolving a requested cell.
    safe_cells[id]=true
    if str(proof[1])!="":path=proof[1]
+ path = movement_cells.get(id,path)
  staged_paths[id] = path
  return path
 
@@ -1117,6 +1119,7 @@ func boot(g)->void:
  var context:Dictionary=g.read_json("res://assets/v30/world/context.json");definitions=g.read_json("res://assets/v30/world/index.json").zones
  build_tile_index()
  if FileAccess.file_exists("res://assets/v40/stream/world-overrides.json"):shell_overrides=g.read_json("res://assets/v40/stream/world-overrides.json")
+ if FileAccess.file_exists("res://assets/v40/stream/es_cells/index.json"):movement_cells=g.read_json("res://assets/v40/stream/es_cells/index.json")
  if FileAccess.file_exists("res://source/v40_stream/cell-weights.json"):cell_weights=g.read_json("res://source/v40_stream/cell-weights.json")
  if FileAccess.file_exists("res://source/v33/prepared-world.json"):
   var pre:Dictionary=g.read_json("res://source/v33/prepared-world.json");var signature:String="prepared-v33-r1"
@@ -1248,7 +1251,7 @@ func boot(g)->void:
  await get_tree().physics_frame;await get_tree().physics_frame
  g.player.set_physics_process(true);g.player.input_enabled=g.mode=="interactive";stream_ready=true;g.shoppers_v18.update_near()
  get_viewport().canvas_cull_mask=boot_canvas_mask
- get_viewport().disable_3d=false;game.show();RenderingServer.set_render_loop_enabled(initial_render_loop_was_enabled);DisplayServer.window_set_title("FIND YOURSELF v40 独立検証")
+ get_viewport().disable_3d=false;game.show();RenderingServer.set_render_loop_enabled(initial_render_loop_was_enabled);DisplayServer.window_set_title("FIND YOURSELF v%s" % ProjectSettings.get_setting("application/config/version"))
  profile_mark("physics_sync_and_nearby_NPC")
  stats.initial_wayfinding_resident = signs_stream.active_mounts.size()
  stats.available_wayfinding_signs = signs_stream.definitions.size()

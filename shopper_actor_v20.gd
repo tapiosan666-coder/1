@@ -1,4 +1,5 @@
 extends "res://shopper_actor_v18.gd"
+const Gait = preload("res://shopper_gait_v40.gd")
 const Wardrobe = preload("res://shopper_wardrobe_v39.gd")
 static var costume_materials:Dictionary={}
 const DistantVisual = preload("res://shopper_lod_v40.gd")
@@ -23,11 +24,14 @@ var activity:String="waiting"
 var activity_time:float=0.
 var speed_current:float=0.
 var gait_phase:float=0.
+var last_travel_direction:=Vector3.ZERO
 var motion_weight:float=0.
 var seated_weight:float=0.
 var pose_interval:float=0.
 var pending_pose_dt:float=0.
 var pending_pose_distance:float=0.
+var pivot_phase:=0.
+var pivot_weight:=0.
 var foot_phase:Array=[0.,.5]
 var visited_states:Dictionary={}
 var maximum_y:float=-1000.
@@ -40,12 +44,11 @@ func setup_streamed(g,d:Dictionary, use_proxy:bool)->void:
  var index:int=int(d.get("style",0))
  add_to_group("mall_shopper")
  studio_cut=Wardrobe.studio_cut(str(d.id))
- game=g;record=d.duplicate(true);name=str(d.id);collision_layer=4;collision_mask=5;floor_snap_length=.30;floor_constant_speed=true;safe_margin=.015
+ game=g;record=d.duplicate(true);record.stride_m=Gait.CYCLE_METRES;name=str(d.id);collision_layer=4;collision_mask=5;floor_snap_length=.30;floor_constant_speed=true;safe_margin=.015
  if use_proxy:
   proxy_pivot=Node3D.new();add_child(proxy_pivot);visual=proxy_pivot
   proxy=DistantVisual.new();proxy_pivot.add_child(proxy);proxy.setup(str(d.id))
   proxy_pivot.scale=Vector3.ONE*DistantVisual.detail_scale(str(d.id))
-  if bool(d.get("female_reference",false)):record.stride_m=.66
  else:install_detail()
  shape_node=CollisionShape3D.new();var capsule=CapsuleShape3D.new();capsule.radius=.34 if index%2==1 else .29;capsule.height=1.5 if d.role=="seated"else 1.8;shape_node.shape=capsule;shape_node.position.y=capsule.height/2;add_child(shape_node)
  position=Vector3(d.p[0],d.p[1]+.025,d.p[2]);rotation.y=float(d.get("yaw",0));last_position=position;minimum_y=position.y
@@ -72,7 +75,6 @@ func advance_detail(deadline:int)->bool:
  if Time.get_ticks_usec()>=deadline:return false
  if mounting_stage==0:
   if record.get("female_reference",false):
-   record.stride_m=.66
    mounting=load("res://female_visual_v20.gd").new()
   elif not studio_cut.is_empty():
    mounting=load("res://female_visual_v19.gd").new("res://assets/v39/people/shopper-"+studio_cut+".glb")
@@ -154,9 +156,9 @@ func discard_detail()->void:
  pose(clock,speed_current>.08)
 static func source_paths(record:Dictionary)->PackedStringArray:
  var id:=str(record.id)
- if bool(record.get("female_reference",false)):return PackedStringArray(["res://assets/v20/character/FY-F-01.glb","res://assets/v40/people/finish-reference.res"])
+ if bool(record.get("female_reference",false)):return PackedStringArray(["res://assets/v20/character/FY-F-01.glb","res://assets/v40/people/reference-walk.res","res://assets/v40/people/reference-pivot.res","res://assets/v40/people/finish-reference.res"])
  var cut:=Wardrobe.studio_cut(id)
- if not cut.is_empty():return PackedStringArray(["res://assets/v39/people/shopper-"+cut+".glb","res://assets/v40/people/finish-"+cut+".res"])
+ if not cut.is_empty():return PackedStringArray(["res://assets/v39/people/shopper-"+cut+".glb","res://assets/v40/people/studio-walk.res","res://assets/v40/people/studio-pivot.res","res://assets/v40/people/finish-"+cut+".res"])
  var paths:=PackedStringArray(["res://assets/v19/character/shopper-motion.scn","res://assets/v37/npc-head.res",Wardrobe.street_clothes_path(id),Wardrobe.street_groom_path(id)])
  if int(record.style)%2==1:paths.append("res://assets/v18/models/crossbody_bag.glb")
  return paths
@@ -214,6 +216,7 @@ func _physics_process(dt:float)->void:
   else:
    browse_phase+=dt
    if browse_phase>=18.:browse_phase=0.
+ var previous_yaw:=rotation.y
  var behaviour=update_activity();var target:Variant=behaviour.target;var path:Array=record.get("path",[]);var desired_speed:float=0.;var direction=Vector3.ZERO
  if record.role=="walking"and path.size()>1:
   if wait_time>0:wait_time-=dt
@@ -234,15 +237,40 @@ func _physics_process(dt:float)->void:
    desired_speed *= nearby_people_speed_factor(direction)
  elif record.role != "walking":
   rotation.y = rotate_toward(rotation.y, float(behaviour.yaw), dt * 1.8)
- speed_current=move_toward(speed_current,desired_speed,dt*(1.3 if desired_speed>speed_current else 2.0));velocity.x=direction.x*speed_current;velocity.z=direction.z*speed_current;velocity.y=-1. if is_on_floor()else maxf(velocity.y-dt*20,-20.);move_and_slide()
- var delta_actual:Vector3=position-last_position;delta_actual.y=0;var moved:float=delta_actual.length();distance_walked+=moved;minimum_y=minf(minimum_y,position.y);maximum_y=maxf(maximum_y,position.y);gait_phase+=moved/(float(record.get("stride_m",.75))*visual.scale.y);motion_weight=move_toward(motion_weight,clampf(moved/maxf(dt,.001)/.75,0.,1.),dt*5.);motion_samples+=1
+ # Complete the braking stride before planting both feet at a stop.
+ if direction.length_squared()>.01:
+  last_travel_direction=direction
+ speed_current=move_toward(speed_current,desired_speed,dt*(1.3 if desired_speed>speed_current else 2.0))
+ var travel_m:=speed_current*dt
+ if target!=null:
+  var to_target:Vector3=target-position
+  to_target.y=0.
+  travel_m=minf(travel_m,to_target.length())
+ velocity.x=last_travel_direction.x*travel_m/dt
+ velocity.z=last_travel_direction.z*travel_m/dt
+ velocity.y=0. if is_on_floor() else maxf(velocity.y-dt*20.,-20.)
+ move_and_slide()
+ var delta_actual:=position-last_position
+ var moved:=Vector2(delta_actual.x,delta_actual.z).length()
+ distance_walked+=moved
+ minimum_y=minf(minimum_y,position.y)
+ maximum_y=maxf(maximum_y,position.y)
+ var cycle_m:=Gait.CYCLE_METRES
+ if female!=null and female.reference_variant=="v19":cycle_m=.62
+ gait_phase=fposmod(gait_phase+moved/(cycle_m*visual.scale.y),1.)
+ motion_weight=move_toward(motion_weight,smoothstep(.018,.36,moved/dt),dt*5.)
+ motion_samples+=1
+ var turned:=absf(angle_difference(previous_yaw,rotation.y))
+ var pivoting:=turned>dt*.18 and moved<dt*.22
+ pivot_weight=move_toward(pivot_weight,1. if pivoting else 0.,dt*8.)
+ if pivoting:pivot_phase=fposmod(pivot_phase+turned/PI,1.)
  if desired_speed>.1 and moved<.001:blocked_time+=dt
  else:blocked_time=0.
  if blocked_time>3. and record.role=="walking":point_index=(point_index+1)%path.size();wait_time=.6;blocked_time=0.
  pending_pose_dt+=dt;pending_pose_distance+=moved
  var distance:float=game.player.position.distance_to(position)if game!=null and game.player!=null else 0.;var interval:float=.10 if distance>35. else .05 if distance>18. else 0.
  if pending_pose_dt>=interval:
-  pose(clock,moved>.001);pending_pose_dt=0.;pending_pose_distance=0.
+  pose(clock,pending_pose_distance>pending_pose_dt*.018);pending_pose_dt=0.;pending_pose_distance=0.
  last_position=position
 # An actor on a balcony or a floor below cannot block this path.
 func person_blocks_path(other_position: Vector3, direction: Vector3, radius: float) -> bool:
@@ -264,8 +292,21 @@ func nearby_people_speed_factor(direction: Vector3) -> float:
  return 1.0
 
 func leg_pose(side:int,foot_y:float,foot_z:float,hip_y:float)->void:
- var l1:float=.45;var l2:float=.44;var dy:float=foot_y-hip_y;var dz:float=foot_z;var distance:float=minf(sqrt(dy*dy+dz*dz),l1+l2-.0001);var along:float=(l1*l1-l2*l2+distance*distance)/(2.*distance);var height:float=sqrt(maxf(0.,l1*l1-along*along));var ny:float=dy/maxf(.0001,sqrt(dy*dy+dz*dz));var nz:float=dz/maxf(.0001,sqrt(dy*dy+dz*dz));var knee_y:float=hip_y+ny*along-nz*height;var knee_z:float=nz*along+ny*height
- var hip:float=atan2(-knee_z,hip_y-knee_y);var shin:float=atan2(-(foot_z-knee_z),knee_y-foot_y)-hip;rig.set_bone_pose_rotation(5+side*2,Quaternion(Vector3.RIGHT,hip));rig.set_bone_pose_rotation(6+side*2,Quaternion(Vector3.RIGHT,shin));rig.set_bone_pose_rotation(10+side,Quaternion(Vector3.RIGHT,-hip-shin))
+ # The ankle is 35mm in front of the shin's axis in the actual street rig.
+ var shin_rest:=Vector2(.44,.035)
+ var thigh_length:=.45
+ var shin_length:=shin_rest.length()
+ var target:=Vector2(foot_y-hip_y,foot_z)
+ var distance:=minf(target.length(),thigh_length+shin_length-.0001)
+ var along:=(thigh_length*thigh_length-shin_length*shin_length+distance*distance)/(2.*distance)
+ var radius:=sqrt(maxf(0.,thigh_length*thigh_length-along*along))
+ var axis:=target.normalized()
+ var knee:=Vector2(hip_y,0.)+axis*along+Vector2(-axis.y,axis.x)*radius
+ var hip:=atan2(-knee.y,hip_y-knee.x)
+ var shin:=atan2(knee.y-foot_z,knee.x-foot_y)-shin_rest.angle()-hip
+ rig.set_bone_pose_rotation(5+side*2,Quaternion(Vector3.RIGHT,hip))
+ rig.set_bone_pose_rotation(6+side*2,Quaternion(Vector3.RIGHT,shin))
+ rig.set_bone_pose_rotation(10+side,Quaternion(Vector3.RIGHT,-hip-shin))
 var attention_yaw:=0.
 func attention_target(t:float) -> float:
  if game==null or game.player==null or record.role=="walking" or seated_weight>.7:return 0.
@@ -285,18 +326,22 @@ func pose(t:float,moving:bool)->void:
  # super.setup dispatches here before the v19 mesh/rig replacement; stay safe.
  if record.is_empty() or visual==null:return
  var b=update_activity();var sitting:bool=activity in["seated","seated_static"];var weight:float=1. if sitting else smoothstep(0.,1.35,activity_time)if activity=="sit_down"else 1.-smoothstep(0.,1.35,activity_time)if activity=="stand_up"else 0.;seated_weight=weight
+ var pivoting:=pivot_weight>.25 and weight<.01 and motion_weight<.55
+ var clip_name:String=b.clip
+ if clip_name=="Walk" and not moving:clip_name="Idle"
+ if pivoting and clip_name in ["Walk","Idle"]:clip_name="Pivot"
+ var clip_phase:=pivot_phase if clip_name=="Pivot" else gait_phase
  if rig==null and proxy!=null:
   if bool(record.get("female_reference",false)) or not studio_cut.is_empty():set_capsule_pose(lerpf(1.65,1.32,weight),.42*weight)
   elif bool(record.get("seat_cycle",false)):proxy_pivot.position.z=.42*weight
-  proxy.sample("Idle" if b.clip=="Walk" and not moving and speed_current<.08 else b.clip,activity_time,gait_phase,activity=="conversation")
+  proxy.sample(clip_name,activity_time,clip_phase,activity=="conversation")
   return
  if rig==null:return
  if female!=null or studio_visual!=null:
   set_capsule_pose(lerpf(1.65,1.32,weight),.42*weight)
-  var clip:String=b.clip
-  if clip=="Walk"and not moving and speed_current<.08:clip="Idle"
+  var clip:=clip_name
   var performer:Node3D=female if female!=null else studio_visual
-  performer.pose(clip,activity_time,gait_phase,maxf(pending_pose_dt,.016667),pending_pose_distance/visual.scale.y,frozen)
+  performer.pose(clip,activity_time,clip_phase,maxf(pending_pose_dt,.016667),pending_pose_distance/visual.scale.y,frozen)
   if gestures!=null:
    var close_enough:bool=game==null or game.player==null or position.distance_squared_to(game.player.position)<22.*22.
    gestures.active=close_enough
@@ -315,13 +360,21 @@ func pose(t:float,moving:bool)->void:
  for i in range(12):rig.set_bone_pose_rotation(i,Quaternion.IDENTITY);rig.set_bone_pose_position(i,rig.get_bone_rest(i).origin)
  visual.position.z=.42*weight if bool(record.get("seat_cycle",false))else 0.
  var standing_hip:=.935+.006*sin(t*1.12+float(record.phase))*(1.-motion_weight)
+ standing_hip=lerpf(standing_hip,.890+.039*pow(sin(gait_phase*TAU),2.),motion_weight)
  var hip_y:float=lerpf(standing_hip,(float(record.get("seat_height",.49))+.075)/visual.scale.y,weight);rig.set_bone_pose_position(0,rig.get_bone_rest(0).origin+Vector3(0,hip_y-.97,0))
  for side in range(2):
   var phase:float=fmod(gait_phase+side*.5,1.);foot_phase[side]=phase;var foot_y:float=.08;var foot_z:float=0.
-  if phase<.62:foot_z=lerpf(-.2325,.2325,phase/.62)
-  else:var q:float=(phase-.62)/.38;foot_z=lerpf(.2325,-.2325,smoothstep(0.,1.,q));foot_y+=sin(q*PI)*.065
-  foot_z*=motion_weight*(1.-weight);foot_y=lerpf(.08,foot_y,motion_weight*(1.-weight));foot_z=lerpf(foot_z,-.41,weight);leg_pose(side,foot_y,foot_z,hip_y)
- var arm_swing:float=sin(gait_phase*TAU)*.20*motion_weight*(1.-weight);rig.set_bone_pose_rotation(1,Quaternion(Vector3.RIGHT,-arm_swing+weight*.25)*Quaternion(Vector3.BACK,.282));rig.set_bone_pose_rotation(3,Quaternion(Vector3.RIGHT,arm_swing+weight*.25)*Quaternion(Vector3.BACK,-.282));rig.set_bone_pose_rotation(2,Quaternion(Vector3.RIGHT,weight*.75));rig.set_bone_pose_rotation(4,Quaternion(Vector3.RIGHT,weight*.75))
+  var ankle:=Gait.ankle(phase)
+  foot_z=ankle.x;foot_y+=ankle.y
+  foot_z*=motion_weight*(1.-weight)
+  foot_y=lerpf(.08,foot_y,motion_weight*(1.-weight))
+  if pivot_weight>0. and weight<.01:
+   var swivel:=Gait.pivot_ankle(fposmod(pivot_phase+side*.5,1.))
+   foot_z=lerpf(foot_z,swivel.x,pivot_weight)
+   foot_y=lerpf(foot_y,.08+swivel.y,pivot_weight)
+  foot_z=lerpf(foot_z-.035,-.41,weight)
+  leg_pose(side,foot_y,foot_z,hip_y)
+ var arm_swing:float=cos((gait_phase-.04)*TAU)*.25*motion_weight*(1.-weight);rig.set_bone_pose_rotation(1,Quaternion(Vector3.RIGHT,-arm_swing+weight*.25)*Quaternion(Vector3.BACK,.282));rig.set_bone_pose_rotation(3,Quaternion(Vector3.RIGHT,arm_swing+weight*.25)*Quaternion(Vector3.BACK,-.282));rig.set_bone_pose_rotation(2,Quaternion(Vector3.RIGHT,weight*.75));rig.set_bone_pose_rotation(4,Quaternion(Vector3.RIGHT,weight*.75))
  if activity=="browse":rig.set_bone_pose_rotation(3,Quaternion(Vector3.RIGHT,.24*(.5-.5*cos(activity_time*.8)))*Quaternion(Vector3.BACK,-.24));rig.set_bone_pose_rotation(4,Quaternion(Vector3.RIGHT,.45*(.5-.5*cos(activity_time*.8))))
  elif activity=="conversation":
   var pulse:=smoothstep(-.45,.78,sin(t*1.07+float(record.phase)))

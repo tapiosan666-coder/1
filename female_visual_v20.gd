@@ -26,6 +26,7 @@ func find_type(n:Node,type:String):
  return null
 func _init()->void:
  model=load("res://assets/v20/character/FY-F-01.glb").instantiate();model.rotation.y=PI;add_child(model);load("res://character_materials_v20.gd").apply(model);rig=find_type(model,"Skeleton3D");animation=find_type(model,"AnimationPlayer");animation.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+ preload("res://shopper_gait_v40.gd").use_walk(animation,"reference")
  expression_data=JSON.parse_string(FileAccess.get_file_as_string("res://source/v20/expressions.json"))
  for piece:MeshInstance3D in load("res://character_materials_v20.gd").meshes(model):
   if piece.mesh.get_blend_shape_count()>0:
@@ -75,16 +76,16 @@ func apply_expression(dt:float,force:bool=false)->void:
    track.last=value
 func deterministic_pose(clip:String,time_seconds:float,gait:float=0.)->void:
  if reference_variant=="v19"and legacy!=null:
-  var old_clip:String=clip if legacy.animation.has_animation(clip)else"Idle";legacy.animation.stop();legacy.animation.play(old_clip,0.);var duration:float=legacy.animation.get_animation(old_clip).length;legacy.animation.seek(fmod(gait,1.)*duration if old_clip=="Walk"else minf(time_seconds,duration),true);legacy.animation.advance(0.);legacy.current_clip=old_clip;legacy.rig.force_update_all_bone_transforms();current_clip=old_clip;return
+  var old_clip:String=clip if legacy.animation.has_animation(clip)else"Idle";legacy.animation.stop();legacy.animation.play(old_clip,0.);var duration:float=legacy.animation.get_animation(old_clip).length;legacy.animation.seek(fmod(gait,1.)*duration if old_clip in ["Walk","Pivot"] else minf(time_seconds,duration),true);legacy.animation.advance(0.);legacy.current_clip=old_clip;legacy.rig.force_update_all_bone_transforms();current_clip=old_clip;return
  if not animation.has_animation(clip):clip="Idle"
  animation.stop();animation.play(clip,0.);var duration:float=animation.get_animation(clip).length
- var t:float=fmod(gait,1.)*duration if clip=="Walk"else clampf(time_seconds,0.,duration)if clip in["SitDown","StandUp","Stop"]else fmod(time_seconds,duration)
+ var t:float=fmod(gait,1.)*duration if clip in ["Walk","Pivot"] else clampf(time_seconds,0.,duration)if clip in["SitDown","StandUp","Stop"]else fmod(time_seconds,duration)
  animation.seek(t,true);animation.advance(0.);current_clip=clip;elapsed_pose=t;rig.force_update_all_bone_transforms();apply_expression(0.,true)
 func pose(clip:String,time_in_state:float,gait:float,dt:float,moved:float,force_seek:bool=false)->void:
  if reference_variant=="v19":
   var old_clip:String=clip if legacy.animation.has_animation(clip)else"Idle"
   if force_seek:
-   legacy.animation.stop();legacy.animation.play(old_clip,0.);var duration:float=legacy.animation.get_animation(old_clip).length;legacy.animation.seek(fmod(gait,1.)*duration if old_clip=="Walk"else minf(time_in_state,duration),true);legacy.animation.advance(0.);legacy.current_clip=old_clip
+   legacy.animation.stop();legacy.animation.play(old_clip,0.);var duration:float=legacy.animation.get_animation(old_clip).length;legacy.animation.seek(fmod(gait,1.)*duration if old_clip in ["Walk","Pivot"] else minf(time_in_state,duration),true);legacy.animation.advance(0.);legacy.current_clip=old_clip
   else:legacy.pose(old_clip,time_in_state,gait,dt,moved,false)
   current_clip=old_clip;return
  if not animation.has_animation(clip):clip="Idle"
@@ -99,9 +100,9 @@ func pose(clip:String,time_in_state:float,gait:float,dt:float,moved:float,force_
  var entered:bool=current_clip!=clip
  if entered:
   animation.play(clip,0. if current_clip==""else .12);current_clip=clip;elapsed_pose=0.
-  animation.seek(fmod(gait,1.)*animation.get_animation(clip).length if clip=="Walk"else minf(time_in_state,animation.get_animation(clip).length)if clip in["SitDown","StandUp"]else 0.,true)
- if clip=="Walk":
-  animation.advance(dt);animation.seek(fmod(gait,1.)*animation.get_animation("Walk").length,true);animation.advance(0.)
+  animation.seek(fmod(gait,1.)*animation.get_animation(clip).length if clip in ["Walk","Pivot"] else minf(time_in_state,animation.get_animation(clip).length)if clip in["SitDown","StandUp"]else 0.,true)
+ if clip in ["Walk","Pivot"]:
+  animation.advance(dt);animation.seek(fmod(gait,1.)*animation.get_animation(clip).length,true);animation.advance(0.)
  elif not entered:animation.advance(dt)
  elapsed_pose=animation.current_animation_position;apply_expression(dt)
 func state()->Dictionary:

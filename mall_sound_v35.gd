@@ -1,9 +1,9 @@
 extends Node
 
 const CLIP_COUNT := 5
-const STEP_DISTANCE := 1.75
+const WALK_STEP_METRES := 0.84
+const RUN_STEP_METRES := 2.12
 const OUTSIDE_HEIGHT := 15.9
-const RANGE_SQUARED := 30.0 * 30.0
 
 var game: Node3D
 var interior: AudioStreamPlayer
@@ -14,8 +14,7 @@ var last_gain := -1.0
 var last_mix := -1.0
 var tile_clips: Array[AudioStream] = []
 var paving_clips: Array[AudioStream] = []
-var last_position: Vector3
-var step_distance: float = 0.0
+var step_phase := 0.0
 var sequence: int = 0
 var mix: float = 0.0
 var outdoors: bool = false
@@ -34,8 +33,7 @@ func setup(g: Node3D) -> void:
 	for index in CLIP_COUNT:
 		tile_clips.append(load("res://assets/v35/sound/tile_%d.wav" % index))
 		paving_clips.append(load("res://assets/v35/sound/paving_%d.wav" % index))
-	last_position = game.player.global_position
-	outdoors = is_outdoor(last_position)
+	outdoors = is_outdoor(game.player.global_position)
 	mix = 1.0 if outdoors else 0.0
 	apply_mix()
 	interior.play()
@@ -84,22 +82,21 @@ func _physics_process(delta: float) -> void:
 		return
 	var player = game.player
 	var point: Vector3 = player.global_position
-	var move := point - last_position
-	last_position = point
 	zone_cooldown -= delta
 	if zone_cooldown <= 0.0:
 		zone_cooldown = 0.33
 		outdoors = is_outdoor(point)
 	mix = move_toward(mix, 1.0 if outdoors else 0.0, delta * 1.2)
 	apply_mix()
-	var walking: bool = player.input_enabled and player.is_on_floor() and player.walk_intent_velocity.length_squared() > 0.64
-	if not walking or move.length_squared() > RANGE_SQUARED or move.length_squared() < 0.000004:
-		step_distance = 0.0
+	if player.foot_travel <= 0.0001:
+		step_phase = 0.0
 		return
-	step_distance += Vector2(move.x, move.z).length()
-	if step_distance < STEP_DISTANCE:
+	var running := inverse_lerp(float(player.WALK_SPEED), float(player.SPRINT_SPEED), float(player.travel_speed))
+	var step_length := lerpf(WALK_STEP_METRES, RUN_STEP_METRES, clampf(running, 0.0, 1.0))
+	step_phase += float(player.foot_travel) / step_length
+	if step_phase < 1.0:
 		return
-	step_distance = 0.0
+	step_phase = fmod(step_phase, 1.0)
 	var clip := (paving_clips if outdoors else tile_clips)[sequence % CLIP_COUNT]
 	var pitch: float = [0.98, 1.03, 0.95, 1.04, 1.0][sequence % CLIP_COUNT]
 	sequence += 1

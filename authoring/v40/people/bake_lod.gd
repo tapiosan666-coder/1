@@ -1,7 +1,7 @@
 extends SceneTree
 ## Offline LOD bake. Source geometry, bone rest transforms, costume and motion are those of each authored shopper.
 const SAMPLES := 12
-const CLIPS := ["Idle","Walk","Browse","SitIdle","SitDown","StandUp","Conversation"]
+const CLIPS := ["Idle","Walk","Browse","SitIdle","SitDown","StandUp","Conversation","Pivot"]
 var dest:String
 var families := {}
 var images := {}
@@ -11,6 +11,7 @@ func _initialize()->void:call_deferred("run")
 func run()->void:
  dest=OS.get_cmdline_user_args()[0]
  DirAccess.make_dir_recursive_absolute(dest)
+ var poses_only:bool="--poses-only" in OS.get_cmdline_user_args()
  var records:Array=JSON.parse_string(FileAccess.get_file_as_string("res://source/v19/shoppers.json")).people
  for original:Dictionary in records:
   var d:=original.duplicate(true)
@@ -20,6 +21,12 @@ func run()->void:
   actor.rig.reset_bone_poses();actor.rig.force_update_all_bone_transforms()
   await process_frame
   var family:String="reference" if actor.female!=null else "studio" if actor.studio_visual!=null else "street"
+  if poses_only:
+   if not families.has(family):
+    bake_clips(actor,family);families[family]=true
+   actor.free()
+   if families.size()==3:break
+   continue
   var reuse:String=studio_costumes.get(actor.studio_cut,"") if family=="studio" else ""
   if reuse.is_empty():
    bake_mesh(actor,family)
@@ -32,6 +39,7 @@ func run()->void:
    bake_clips(actor,family)
    families[family]=true
   actor.free()
+ if poses_only:quit();return
  print("BAKED ",stats.size()," shoppers, ",families.keys())
  var f:=FileAccess.open(dest+"/profiles.json",FileAccess.WRITE);f.store_string(JSON.stringify(stats));f.close()
  quit()
@@ -169,6 +177,7 @@ func bake_clips(a,family:String)->void:
    if player!=null:
     player.stop();player.play(anim,0.);player.seek(t,true);player.advance(0.)
    else:
+    a.pivot_phase=phase;a.pivot_weight=1. if clip=="Pivot" else 0.
     a.clock=t;a.gait_phase=phase;a.pending_pose_dt=.10;a.record.role={"Walk":"walking","Browse":"browsing","SitIdle":"seated","Conversation":"conversation"}.get(clip,"waiting")
     a.motion_weight=1. if clip=="Walk" else 0.
     if clip in ["SitDown","StandUp"]:

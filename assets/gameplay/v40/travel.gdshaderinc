@@ -1,26 +1,36 @@
-/* Identical analytical lane phase to gameplay_v39_crowd.gd. The start transform and
- * ID of a walking shopper remain constant until a tool physically attracts them. */
+// The scanner uses the same lanes. Body motion, carried objects and all LODs share this clock.
+uniform float walk_cycle_metres = 1.12;
 vec4 attendance(float id, float role, float length_m, float override_lane, float time) {
+ float size = .955 + .007 * mod(id,13.);
+ if (override_lane > .5) {
+  return vec4(role,fract(length_m)*16.,0.,0.);
+ }
  float speed = .86 + mod(id,9.)*.035;
- float output_role = role;
+ float phase = fract(id*.371) + time*.18;
  float shift = 0.;
  float turn = 0.;
- if (role == 1. && override_lane < .5 && length_m > .01) {
-  float travel = length_m / speed;
+ if (role == 1. && length_m > .01) {
+  float travel = length_m/speed;
   float rest = 1.4 + mod(id,6.)*.42;
-  float t = mod(time+mod(id,103.)*.431,2.*(travel+rest));
-  if(t<travel) {
-   shift=t*speed;
-  } else if (t<travel+rest) {
-   shift=length_m; output_role=0.; turn=PI*smoothstep(rest*.16,rest*.83,t-travel);
-  } else if (t<2.*travel+rest) {
-   shift=length_m-(t-travel-rest)*speed; turn=PI;
+  float cycle = mod(time+mod(id,103.)*.431,2.*(travel+rest));
+  bool returning = cycle >= travel+rest;
+  float t = returning ? cycle-travel-rest : cycle;
+  if (t<travel) {
+   shift=returning ? length_m-t*speed : t*speed;
+   turn=returning ? PI : 0.;
+   phase=fract(id*.371) + (t*speed+(returning ? length_m : 0.))/(walk_cycle_metres*size);
   } else {
-   output_role=0.; turn=PI*(1.-smoothstep(rest*.16,rest*.83,t-2.*travel-rest));
+   shift=returning ? 0. : length_m;
+   float pivot=smoothstep(rest*.16,rest*.83,t-travel);
+   turn=PI*(returning ? 1.-pivot : pivot);
+   role=0.;
+   if (pivot>.001 && pivot<.999) {
+    role=4.;
+    phase=pivot;
+   }
   }
  }
- float rate=output_role==1. ? speed/1.18 : .18;
- return vec4(output_role,fract(fract(id*.371)+time*rate)*16.,turn,shift/(.955+.007*mod(id,13.)));
+ return vec4(role,fract(phase)*16.,turn,shift/size);
 }
 void turn_and_advance(inout vec3 p, inout vec3 n, vec4 lane) {
  if(lane.z!=0.) {

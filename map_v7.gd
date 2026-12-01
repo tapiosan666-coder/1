@@ -55,8 +55,60 @@ var map_labels: Array[Dictionary] = []
 var journal: RefCounted
 var store_entrances: Dictionary = {}
 
-func setup(floors: Array, body: CharacterBody3D, interface_font: Font, brands: Dictionary = {}) -> void:
- data = floors
+# The map uses the same low-to-high axis and comb location as the ride controller
+# and mechanical mesh. A landing is an entrance on exactly one of its two floors.
+const PLAN_ORIGIN := Vector2(429.0, -46.0)
+const Machine = preload("res://es_mechanical_mesh_v34.gd")
+
+static func with_escalator_landings(floors: Array, flights: Array) -> Array:
+ if flights.is_empty():
+  return floors
+ var by_id := {}
+ for flight: Dictionary in flights:
+  by_id[flight.id] = flight
+ var result: Array = []
+ for floor_data: Dictionary in floors:
+  var floor_copy := floor_data.duplicate()
+  var items: Array = []
+  var signature: Array = []
+  for source: Dictionary in floor_data.items:
+   if source.kind != "エスカレーター" or not source.implemented:
+    items.append(source)
+    continue
+   if not by_id.has(source.id):
+    continue
+   var flight: Dictionary = by_id[source.id]
+   var upper := int(floor_data.level) == int(flight.levels[1])
+   if not upper and int(floor_data.level) != int(flight.levels[0]):
+    continue
+   var axis := Vector2(flight.u[0], flight.u[1]).normalized()
+   var center := Vector2(flight.c[0], flight.c[2]) - PLAN_ORIGIN
+   var extent := axis * (float(flight.run_m) * .5 + Machine.PLATE_END)
+   var lateral := Vector2(-axis.y, axis.x) * Machine.CASE_HALF_WIDTH
+   var threshold := center + extent if upper else center - extent
+   var ring: Array = []
+   for corner: Vector2 in [center - extent - lateral, center + extent - lateral, center + extent + lateral, center - extent + lateral, center - extent - lateral]:
+    ring.append([corner.x, corner.y])
+   var goes_up: bool = flight.direction == "UP"
+   var boards := goes_up != upper
+   var other_floor := int(flight.levels[0 if upper else 1])
+   var other_title := "B1" if other_floor == -1 else ("RF" if other_floor == 3 else str(other_floor + 1) + "F")
+   var item := source.duplicate()
+   item.geometry = [[ring]]
+   item.point = [threshold.x, threshold.y]
+   item.boarding = boards
+   item.name = other_title + (" 行き　乗り口" if boards else " からの降り口")
+   item.travel_vector = axis if goes_up else -axis
+   items.append(item)
+   signature.append([source.id, item.point, ring[0], ring[1], goes_up])
+  floor_copy.items = items
+  if not signature.is_empty():
+   floor_copy.es_layout = signature
+  result.append(floor_copy)
+ return result
+
+func setup(floors: Array, body: CharacterBody3D, interface_font: Font, brands: Dictionary = {}, flights: Array = []) -> void:
+ data = with_escalator_landings(floors, flights)
  location_polygons.clear()
  player = body
  font = interface_font
@@ -205,6 +257,8 @@ func index_destinations() -> void:
     lookup += " エレベーター"
    if item.kind == "エスカレーター":
     lookup += " es"
+    if item.get("boarding", false):
+     lookup += " 乗り場 乗場"
    item_index.append({"floor": f, "item": item, "title": title, "category": category, "lookup": lookup})
 
 func refresh_directory() -> void:
@@ -363,7 +417,7 @@ func bake_selected_floor() -> void:
   return
  if prebaked_v40 and map_rect==Rect2(407,163,1469,789):
   var compiled:=preload("res://atlas_cache_v40.gd").read(wing+"-"+floor_label)
-  if not compiled.is_empty() and is_equal_approx(float(compiled.scale),scale_m) and offset.is_equal_approx(compiled.offset):
+  if not compiled.is_empty() and is_equal_approx(float(compiled.scale),scale_m) and offset.is_equal_approx(compiled.offset) and compiled.get("es_layout", []) == selected.get("es_layout", []):
    if geometry_cache.size()>=6:geometry_cache.erase(geometry_cache.keys()[0])
    geometry_cache[cache_key]=compiled
    map_labels.assign(compiled.labels)
@@ -407,6 +461,8 @@ func bake_selected_floor() -> void:
  if geometry_cache.size() >= 6:
   geometry_cache.erase(geometry_cache.keys()[0])
  geometry_cache[cache_key] = {"shapes": shapes, "labels": map_labels}
+ if selected.has("es_layout"):
+  geometry_cache[cache_key].es_layout = selected.es_layout
 
 func _draw() -> void:
  draw_rect(Rect2(26, 143, 350, 892), PANEL_COLOR)
@@ -460,6 +516,15 @@ func draw_destination_pin() -> void:
      outline.append(outline[0])
     draw_polyline(outline, ACCENT, 2.0, true)
   draw_marker_pin(point(store_entrances[item.id]))
+ elif item.kind == "エスカレーター" and item.has("travel_vector"):
+  var at := point(item.point)
+  draw_marker_pin(at)
+  var direction: Vector2 = item.travel_vector
+  var shoulder := direction.orthogonal() * 4.5
+  var start := at + direction * 18.0
+  var tip := start + direction * 12.0
+  draw_line(start, tip, INK, 2.0, true)
+  draw_polyline(PackedVector2Array([tip - direction * 6.0 + shoulder, tip, tip - direction * 6.0 - shoulder]), INK, 2.0, true)
  else:
   draw_marker_pin(point(item.point))
 
@@ -471,6 +536,8 @@ func pin_walking_caption(location: Dictionary, player_point: Vector2, height: fl
  if not item.implemented:
   return "未公開　%s　%s" % [floor_title(pinned.floor), title]
  var on_level: bool = location.get("wing", "") == pinned.floor.wing and location.get("label", "") == pinned.floor.label and absf(height - float(pinned.floor.height)) < 0.65
+ if on_level and item.has("boarding") and player_point.distance_to(Vector2(item.point[0], item.point[1])) <= 1.8:
+  return "到着　" + title
  if on_level and item.kind == "店舗" and covers(player_point, item.geometry):
   return "店内　" + title
  return "目的地　%s　%s" % [floor_title(pinned.floor), title]
@@ -495,7 +562,7 @@ func draw_marker_pin(marker: Vector2) -> void:
  draw_circle(marker, 4.0, ACCENT)
 
 func world_plan_point() -> Vector2:
- return Vector2(player.global_position.x - 429.0, player.global_position.z + 46.0)
+ return Vector2(player.global_position.x, player.global_position.z) - PLAN_ORIGIN
 
 func floor_covers(floor_record: Dictionary, part: String, point_in_plan: Vector2) -> bool:
  var key := "%s/%s/%s" % [floor_record.wing, floor_record.label, part]
@@ -555,15 +622,26 @@ func _gui_input(event: InputEvent) -> void:
  if not map_rect.has_point(event.position) or selected.is_empty():
   return
  var world: Vector2 = (event.position - offset) / scale_m
+ var closest_landing := {}
+ var distance_squared := 2.2 * 2.2
+ var area_record := {}
  for record: Dictionary in item_index:
   if record.floor.wing != wing or record.floor.label != floor_label:
    continue
-  if record.item.geometry.is_empty() or not covers(world, record.item.geometry):
-   continue
-  pinned = record
-  search.release_focus()
-  refresh_directory()
-  update_pin_caption()
-  queue_redraw()
-  accept_event()
+  var item: Dictionary = record.item
+  if item.has("boarding"):
+   var distance := world.distance_squared_to(Vector2(item.point[0], item.point[1]))
+   if distance < distance_squared or (is_equal_approx(distance, distance_squared) and item.boarding):
+    distance_squared = distance
+    closest_landing = record
+  if area_record.is_empty() and covers(world, item.geometry):
+   area_record = record
+ var hit: Dictionary = area_record if closest_landing.is_empty() else closest_landing
+ if hit.is_empty():
   return
+ pinned = hit
+ search.release_focus()
+ refresh_directory()
+ update_pin_caption()
+ queue_redraw()
+ accept_event()

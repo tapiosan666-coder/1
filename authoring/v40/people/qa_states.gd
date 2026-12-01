@@ -9,7 +9,7 @@ func run()->void:
  var part:Script=load("res://shopper_actor_v20.gd")
  var expressions:Dictionary={}
  var frames:Array=[]
- var clips:=["Idle","Walk","Browse","SitIdle","SitDown","StandUp"]
+ var clips:=["Idle","Walk","Browse","SitIdle","SitDown","StandUp","Pivot"]
  for original:Dictionary in rows:
   var d:=original.duplicate(true)
   d.p=[0.,0.,0.];d.erase("seat_body");d.erase("seat_cycle");d.erase("browse_cycle")

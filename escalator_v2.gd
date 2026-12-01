@@ -3,6 +3,8 @@ extends Node3D
 const ES_MESH = preload("res://es_mechanical_mesh_v34.gd")
 var shared_machines: Dictionary = {}
 var bank_ids: Dictionary = {}
+var guard_shapes: Dictionary = {}
+var carrier_supports: Dictionary = {}
 var comb_material: Material
 var stainless_material: Material
 var traction_material: Material
@@ -40,6 +42,7 @@ func setup(manifest: Dictionary, mats: Dictionary, prebuilt:Resource=null) -> vo
  laminated_glass = ES_MESH.material(Color(.66,.83,.81,.31), .015, .15)
  laminated_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
  if prebuilt!=null:
+  add_child(preload("res://assets/v40/stream/es_floor_sleeves.scn").instantiate())
   shared_tread=prebuilt.get_meta("tread")
   shared_machines=prebuilt.get_meta("machines")
   exit_symbol=prebuilt.get_meta("exit_symbol")
@@ -112,6 +115,17 @@ func create_bank(data: Dictionary) -> void:
  var shape := CollisionShape3D.new()
  shape.shape = local_machine.collider
  body.add_child(shape)
+ # Use the same pane triangles as the visible machine, including the round
+ # newels. The packed v40 truss shape ends just below the walking surface.
+ var guard_key := Vector2(rise,run)
+ if not guard_shapes.has(guard_key):
+  guard_shapes[guard_key] = ES_MESH.guard_collision(local_machine.case,rise,run)
+ var guards := CollisionShape3D.new()
+ guards.name = "LaminatedGlassAndSkirt"
+ guards.shape = guard_shapes[guard_key]
+ body.add_child(guards)
+ if data.get("interchange_v40", false):
+  add_transfer_support(body,rise,run)
  var casing := MeshInstance3D.new()
  casing.mesh = local_machine.case
  casing.visibility_range_end = 125.
@@ -144,6 +158,28 @@ func create_bank(data: Dictionary) -> void:
  banks.append(bank)
  bank_ids[data.id] = true
  update_bank(bank, clock)
+
+## The building bake removes the old stationary ramp. A continuous physical
+## support follows the moving tread surface, including its two flat approaches.
+func add_transfer_support(body: StaticBody3D, rise: float, run: float) -> void:
+ var key := Vector2(rise,run)
+ if not carrier_supports.has(key):
+  var half := run*.5
+  var vertices := PackedVector3Array()
+  var knots := [Vector2(-half-1.48,.012),Vector2(-half,.012),Vector2(half,rise+.012),Vector2(half+1.48,rise+.012)]
+  for j:int in range(knots.size()-1):
+   var a:Vector2=knots[j]
+   var b:Vector2=knots[j+1]
+   var corners := [Vector3(-.75,a.y,a.x),Vector3(.75,a.y,a.x),Vector3(.75,b.y,b.x),Vector3(-.75,b.y,b.x)]
+   for k:int in [0,1,2,0,2,3]:vertices.append(corners[k])
+  var shape := ConcavePolygonShape3D.new()
+  shape.backface_collision=true
+  shape.set_faces(vertices)
+  carrier_supports[key]=shape
+ var collision:=CollisionShape3D.new()
+ collision.name="ContinuousTreadSupport"
+ collision.shape=carrier_supports[key]
+ body.add_child(collision)
 
 ## The white stripe has a separate depth plane from the red disc. These are raised
 ## printed faces, shared by all exit markers, with no font fallback at distance.

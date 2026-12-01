@@ -9,7 +9,7 @@ func store(name_:String,data:Dictionary)->void:
  f.store_var(data);f.close()
 func bake()->void:
  var inputs:Dictionary
- for file:String in ["source/v37/departments.json","map_v7.gd","source/v32/map-data.json","shop_journal_v37.gd","assets/NotoSansCJKjp-Regular.otf","authoring/v40/performance/bake_atlas.gd"]:
+ for file:String in ["assets/v30/world/context.json","es_mechanical_mesh_v34.gd","source/v37/departments.json","map_v7.gd","source/v32/map-data.json","shop_journal_v37.gd","assets/NotoSansCJKjp-Regular.otf","authoring/v40/performance/bake_atlas.gd"]:
   inputs["res://"+file]=FileAccess.get_sha256("res://"+file)
  if FileAccess.file_exists(Cache.BASE+"index.json") and not OS.get_cmdline_user_args().has("--force-bake"):
   var old=JSON.parse_string(FileAccess.get_file_as_string(Cache.BASE+"index.json"))
@@ -20,6 +20,8 @@ func bake()->void:
    if intact:print("ATLAS40 up to date");quit();return
  var map:=Map.new();map.font=load("res://assets/NotoSansCJKjp-Regular.otf")
  var floors:Array=JSON.parse_string(FileAccess.get_file_as_string("res://source/v32/map-data.json"))
+ var world:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://assets/v30/world/context.json"))
+ floors=Map.with_escalator_landings(floors,world.manifest.escalators)
  for floor_:Dictionary in floors:
   map.wing=floor_.wing;map.floor_label=floor_.label;map.selected=floor_
   var bb:Array=floor_.bounds

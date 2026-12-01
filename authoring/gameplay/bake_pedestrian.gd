@@ -16,6 +16,9 @@ func run()->void:
  rig.reset_bone_poses()
  rig.force_update_all_bone_transforms()
  await process_frame
+ if "--poses-only" in OS.get_cmdline_user_args():
+  bake_poses(a,rig,dest)
+  a.free();quit();return
  var face_palette={"Skin":"c9a48e","Lip":"a77970","Hair":"3b302f","Ink":"443941","EyeWhite":"dfded3","Iris":"665749"}
  for n:MeshInstance3D in a.visual.find_children("*","MeshInstance3D",true,false):
   var attached:=n.get_parent() as BoneAttachment3D
@@ -68,17 +71,21 @@ func run()->void:
    var lod:=staging.get_surface_lod_indices(0,k)
    if lod.size()/3<850:chosen=lod;break
   ar[Mesh.ARRAY_INDEX]=chosen;var distant:=ArrayMesh.new();distant.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,ar);ResourceSaver.save(distant,dest+"/pedestrian-far.res",ResourceSaver.FLAG_COMPRESS)
- var img:=Image.create(36,64,false,Image.FORMAT_RGBAH)
- for clip in 4:
+ bake_poses(a,rig,dest)
+ print("IDENTITY_MESH vertex/tri/lod ",verts.size()," ",faces.size()/3," ",levels," result ",code)
+ a.queue_free();await process_frame;quit()
+
+func bake_poses(a,rig:Skeleton3D,dest:String)->void:
+ var img:=Image.create(36,80,false,Image.FORMAT_RGBAH)
+ for clip in 5:
   for sample in 16:
    var phase:float=float(sample)/16.;var sec:=phase*TAU
    a.clock=sec;a.gait_phase=phase;a.pending_pose_dt=.13;a.activity_time=sec
-   a.record.role=["waiting","walking","browsing","conversation"][clip]
+   a.record.role=["waiting","walking","browsing","conversation","waiting"][clip]
+   a.pivot_phase=phase;a.pivot_weight=1. if clip==4 else 0.
    a.motion_weight=1. if clip==1 else 0.
    a.pose(sec,clip==1);rig.force_update_all_bone_transforms()
    for bone in rig.get_bone_count():
     var mat:=rig.get_bone_global_pose(bone)*rig.get_bone_global_rest(bone).affine_inverse()
     for j in 3:img.set_pixel(bone*3+j,clip*16+sample,Color(mat.basis.x[j],mat.basis.y[j],mat.basis.z[j],mat.origin[j]))
- var image_data:=FileAccess.open(dest+"/gait.json",FileAccess.WRITE);image_data.store_string(JSON.stringify({"width":36,"height":64,"rgba_half":Marshalls.raw_to_base64(img.get_data())}));image_data.close()
- print("IDENTITY_MESH vertex/tri/lod ",verts.size()," ",faces.size()/3," ",levels," result ",code)
- a.queue_free();await process_frame;quit()
+ var image_data:=FileAccess.open(dest+"/gait.json",FileAccess.WRITE);image_data.store_string(JSON.stringify({"width":36,"height":80,"rgba_half":Marshalls.raw_to_base64(img.get_data())}));image_data.close()

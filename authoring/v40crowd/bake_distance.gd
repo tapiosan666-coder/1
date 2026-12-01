@@ -51,8 +51,9 @@ func _initialize()->void:
    var dx:=t1.basis.x.lerp(t2.basis.x,weight)
    atlas.set_pixel(idx,3*frame+2,Color(dx.x,dx.y,dx.z,0.))
  assert(ResourceSaver.save(atlas,OUT+"distance-poses.res",ResourceSaver.FLAG_COMPRESS)==OK)
- compact_mesh(a,atlas_slots,mid_indices,"mid")
- compact_mesh(a,atlas_slots,far_indices,"far")
+ if not "--poses-only" in OS.get_cmdline_user_args():
+  compact_mesh(a,atlas_slots,mid_indices,"mid")
+  compact_mesh(a,atlas_slots,far_indices,"far")
  print("distance pose atlas ",atlas.get_size());quit()
 func compact_mesh(original:Array,slots:Dictionary,indices:PackedInt32Array,name:String)->void:
  var v:=PackedVector3Array();var n:=PackedVector3Array();var uv:=PackedVector2Array();var aux:=PackedVector2Array();var c:=PackedColorArray()

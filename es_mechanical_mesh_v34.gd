@@ -317,3 +317,31 @@ static func housing_collision(rise: float, run: float) -> ConcavePolygonShape3D:
 	var shape := st.commit().create_trimesh_shape()
 	shape.backface_collision = true
 	return shape
+
+static func guard_collision(case_mesh: ArrayMesh, rise: float, run: float) -> ConcavePolygonShape3D:
+	# The final casing surface contains the actual glazing contour, including
+	# the newel returns and the short eased transition at each landing.
+	var pane := case_mesh.surface_get_arrays(case_mesh.get_surface_count() - 1)
+	var vertices: PackedVector3Array = pane[Mesh.ARRAY_VERTEX]
+	var faces := PackedVector3Array()
+	for index: int in pane[Mesh.ARRAY_INDEX]:
+		faces.append(vertices[index])
+	# The steel casing directly below the laminated glass is physically solid.
+	var half := run * .5
+	var knots := PackedFloat32Array([-half-1.45, -half, half, half+1.45])
+	for i in range(knots.size()-1):
+		var a := knots[i]
+		var b := knots[i+1]
+		var ya := height(a,rise,run)
+		var yb := height(b,rise,run)
+		for side: float in [-1.,1.]:
+			var x := side * .94
+			var p := Vector3(x,ya-.46,a)
+			var q := Vector3(x,yb-.46,b)
+			var r := Vector3(x,yb+PANE_BASE+.003,b)
+			var s := Vector3(x,ya+PANE_BASE+.003,a)
+			faces.append_array(PackedVector3Array([p,q,r,p,r,s]))
+	var guard := ConcavePolygonShape3D.new()
+	guard.backface_collision = true
+	guard.set_faces(faces)
+	return guard

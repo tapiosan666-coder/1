@@ -17,18 +17,22 @@ vec3 pose_vertex(vec4 v,int slot,int frame){
 vec3 skin_pose(vec4 v,int frame,vec2 bones,float blend){
  return mix(pose_vertex(v,int(round(bones.x)),frame),pose_vertex(v,int(round(bones.y)),frame),blend);
 }
+#include "res://assets/gameplay/v40/travel.gdshaderinc"
 void vertex(){
  local_coord=VERTEX;
  garment=COLOR.a;
  part=UV2.y;
  if(int(round(UV.x))==9){VERTEX.x*=face_width;NORMAL.x/=face_width;}
- float phase=fract(INSTANCE_CUSTOM.x+motion_clock*INSTANCE_CUSTOM.w)*16.0;
- int first=int(floor(phase));int clip=int(round(INSTANCE_CUSTOM.y))*16;
+ float id=INSTANCE_CUSTOM.x+floor(INSTANCE_CUSTOM.y/4.)*1024.;
+ vec4 lane=attendance(id,mod(INSTANCE_CUSTOM.y,4.),INSTANCE_CUSTOM.z,INSTANCE_CUSTOM.w,motion_clock);
+ float phase=lane.y;
+ int first=int(floor(phase));int clip=int(lane.x)*16;
  int f0=clip+first;int f1=clip+(first+1)%16;
  VERTEX=mix(skin_pose(vec4(VERTEX,1.),f0,UV,UV2.x),skin_pose(vec4(VERTEX,1.),f1,UV,UV2.x),fract(phase));
  NORMAL=normalize(mix(skin_pose(vec4(NORMAL,0.),f0,UV,UV2.x),skin_pose(vec4(NORMAL,0.),f1,UV,UV2.x),fract(phase)));
+ turn_and_advance(VERTEX,NORMAL,lane);
  vec3 pigment=UV2.y>.5 && UV2.y<1.5 ? skin_tone.rgb : UV2.y>=1.5 ? hair_tone.rgb : mix(COLOR.rgb,pow(COLOR.rgb,vec3(2.2)),float(COLOR.a<.01));
- wardrobe=vec4(pigment*mix(vec3(1.),outfits[int(round(INSTANCE_CUSTOM.z))].rgb,COLOR.a),1.);
+ wardrobe=vec4(pigment*mix(vec3(1.),outfits[int(mod(id,12.))].rgb,COLOR.a),1.);
 }
 void fragment(){
  vec3 surface=wardrobe.rgb;

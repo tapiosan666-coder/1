@@ -56,7 +56,7 @@ func active_actor(id:String)->CharacterBody3D:
 
 func state_of(a)->Dictionary:
  var row:Dictionary={"p":[a.position.x,a.position.y,a.position.z],"yaw":a.rotation.y,"clock":a.clock,"point_index":a.point_index}
- for key:String in ["seat_phase","browse_phase","gait_phase","motion_weight","speed_current","activity_time"]:row[key]=a.get(key)
+ for key:String in ["seat_phase","browse_phase","gait_phase","pivot_phase","pivot_weight","motion_weight","speed_current","wait_time","last_travel_direction","activity_time"]:row[key]=a.get(key)
  return row
 func despawn(actor) -> void:
  var id := str(actor.record.id)
@@ -107,7 +107,7 @@ func spawn_shopper(d: Dictionary, pre_stage: bool) -> void:
   actor.rotation.y = saved.yaw
   actor.clock = saved.clock
   actor.point_index = saved.point_index
-  for key: String in ["seat_phase", "browse_phase", "gait_phase", "motion_weight", "speed_current", "activity_time"]:
+  for key: String in ["seat_phase", "browse_phase", "gait_phase", "pivot_phase", "pivot_weight", "motion_weight", "speed_current", "wait_time", "last_travel_direction", "activity_time"]:
    if saved.get(key) != null:
     actor.set(key, saved[key])
   actor.last_position = actor.position
@@ -367,6 +367,7 @@ func _exit_tree() -> void:
  available_assets.clear();proxy_assets.clear();eligible.clear();demoted.clear()
  ShopperActor.DistantVisual.palettes.clear()
  ShopperActor.costume_materials.clear()
+ ShopperActor.Gait.libraries.clear()
  preload("res://shopper_face_v39.gd").material_cache.clear()
  for actor in retired_actors:
   if is_instance_valid(actor):actor.queue_free()

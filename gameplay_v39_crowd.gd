@@ -28,7 +28,6 @@ var distance_material:ShaderMaterial
 var distant_material:ShaderMaterial
 var base_pose:Array[Transform3D]=[]
 var base_data:=PackedColorArray()
-var close_data:=PackedColorArray()
 var lane_bounds:Array[AABB]=[]
 var tile_bounds:Dictionary={}
 var floor_min:=10000
@@ -50,7 +49,6 @@ func _prepare_lane(id:int,row:Array,home:Vector3,path:Vector3,key:Vector3i)->voi
  var size:=.955+.007*(id%13)
  base_pose.append(Transform3D(Basis(Vector3.UP,yaw).scaled_local(Vector3.ONE*size),home))
  base_data.append(Color(float(id%1024),float((id >> 10)*4+int(row[6])),length_m,0.))
- close_data.append(Color(fposmod(float(id)*.371,1.),float(row[6]),float(id%12),(.86+float(id%9)*.035)/1.18 if int(row[6])==1 else .18))
  stationary.append(int(length_m<.01))
  lane_times.append(length_m/(.86+float(id%9)*.035))
  var feet:=AABB(home-Vector3(.68,.2,.68),Vector3(1.36,2.44,1.36))
@@ -82,6 +80,8 @@ func setup(controller,layout:Dictionary)->void:
  distance_material.shader=load("res://assets/gameplay/v40/distance.gdshader")
  distance_material.set_shader_parameter("baked_vertices",ImageTexture.create_from_image(load("res://assets/gameplay/v40/distance-poses.res")))
  distance_material.set_shader_parameter("outfits",clothes)
+ for m:ShaderMaterial in [material,distance_material]:
+  m.set_shader_parameter("walk_cycle_metres",preload("res://shopper_gait_v40.gd").CYCLE_METRES)
  distant_material=distance_material.duplicate()
  distant_material.set_shader_parameter("distant_pose_steps",true)
  near_mesh=load("res://assets/gameplay/pedestrian.res");far_mesh=load("res://assets/gameplay/v40/mid.res")
@@ -112,11 +112,13 @@ func seek_area(p:Vector3,r:float)->Array[int]:
     if grid.has(cell):ids.append_array(grid[cell])
  return ids
 func walk_phase(id:int)->Vector2:
+ return lane_at(id,clock)
+func lane_at(id:int,time:float)->Vector2:
  if stationary[id]:return Vector2.ZERO
  var travel:=lane_times[id]
  var rest:=1.4+float(id%6)*.42
  var cycle:=2.*(travel+rest)
- var step:=fposmod(clock+float(id%103)*.431,cycle)
+ var step:=fposmod(time+float(id%103)*.431,cycle)
  if step<travel:return Vector2(step/travel,1.)
  if step<travel+rest:return Vector2(1.,0.)
  if step<2.*travel+rest:return Vector2(1.-(step-travel-rest)/travel,-1.)
@@ -134,18 +136,20 @@ func walk_heading(id:int)->float:
 func position_of(id:int)->Vector3:
  if id<0 or id>=homes.size():return Vector3.INF
  if stationary[id]:return homes[id]
- var phase:=walk_phase(id)
+ return homes[id]+tracks[id]*fraction_at(id,clock)
+func fraction_at(id:int,time:float)->float:
+ var fraction:=lane_at(id,time).x
  if attracted.has(id):
   var v:Array=attracted[id]
-  var blend:=minf(clampf((clock-float(v[0]))/1.85,0.,1.),clampf((float(v[1])-clock)/1.85,0.,1.))
-  phase.x=lerpf(phase.x,float(v[2]),blend)
- return homes[id]+tracks[id]*phase.x
+  var blend:=minf(clampf((time-float(v[0]))/1.85,0.,1.),clampf((float(v[1])-time)/1.85,0.,1.))
+  fraction=lerpf(fraction,float(v[2]),blend)
+ return fraction
 func attract(center:Vector3,seconds:float)->void:
  for i in mode.nearby(center,18.):
   var path:=tracks[i];var length:=path.length_squared()
   if length<.05 or not mode.clear_sight(center+Vector3.UP,position_of(i)+Vector3.UP):continue
   visibility_dirty=true
-  attracted[i]=[clock,clock+seconds,clampf((center-homes[i]).dot(path)/length,0.,1.)]
+  attracted[i]=[clock,clock+seconds,clampf((center-homes[i]).dot(path)/length,0.,1.),walk_heading(i),clock]
 func on_resolved(id:int)->void:
  visibility_dirty=true
  falls[id]=0.
@@ -248,13 +252,12 @@ func render_near(p:Vector3)->void:
    if changed:
     var bounds:AABB=lane_bounds[id]
     box=bounds if slot==0 else box.merge(bounds)
-   var close:bool=group==0 or group==2 or group==3
-   var manual:=attracted.has(id) or falls.has(id) or (close and not stationary[id])
+   var manual:=attracted.has(id) or falls.has(id)
    if manual:
     if not visible_ids.has(id):visible_ids[id]=[]
     visible_ids[id].append(Vector2i(group,slot))
    elif resize or slot>=old.size() or old[slot]!=id or submitted_override.has(id):
-    mm.set_instance_transform(slot,base_pose[id]);mm.set_instance_custom_data(slot,close_data[id] if close else base_data[id])
+    mm.set_instance_transform(slot,base_pose[id]);mm.set_instance_custom_data(slot,base_data[id])
   if changed:
    if not ids.is_empty():
     # The same visible shopper may collapse below the floor between membership refreshes.
@@ -267,18 +270,29 @@ func update_overrides()->void:
  submitted_override.clear()
  for id:int in visible_ids:
   var feet:=base_pose[id]
-  var dist_data:=base_data[id]
-  dist_data.a=1.
-  var local_data:=close_data[id]
-  var phase:=walk_phase(id)
-  var pos:=position_of(id) if attracted.has(id) else homes[id]+tracks[id]*phase.x
-  if falls.has(id):pos.y-=pow(falls[id]/.68,2.)*2.55
-  feet.origin=pos
-  if not stationary[id]:
-   feet.basis=Basis(Vector3.UP,walk_heading(id)).scaled_local(Vector3.ONE*(.955+.007*(id%13)))
-   if phase.y==0.:
-    dist_data.g-=1.;local_data.g=0.;local_data.a=.18
+  var data:=base_data[id]
+  if attracted.has(id):
+   var attraction:Array=attracted[id]
+   var fraction:=fraction_at(id,clock)
+   var distance:float=tracks[id].length()
+   # Derive the gait from the attracted target's actual displacement, including its stationary hold.
+   var speed:float=(fraction-fraction_at(id,clock-.04))*distance/.04
+   var moving:=absf(speed)>.035
+   var yaw:float=attraction[3]
+   if moving:
+    var along:Vector3=tracks[id] if speed>0. else -tracks[id]
+    yaw=rotate_toward(yaw,atan2(-along.x,-along.z),2.7*maxf(0.,clock-float(attraction[4])))
+   attraction[3]=yaw;attraction[4]=clock
+   var scale_m:=.955+.007*(id%13)
+   feet=Transform3D(Basis(Vector3.UP,yaw).scaled_local(Vector3.ONE*scale_m),homes[id]+tracks[id]*fraction)
+   var phase:=clock*.18
+   if moving:
+    phase=distance*(fraction if speed>0. else 2.-fraction)/(preload("res://shopper_gait_v40.gd").CYCLE_METRES*scale_m)
+   data.g=float((id>>10)*4+int(moving))
+   data.b=fposmod(phase+float(id)*.371,1.)
+   data.a=1.
+  if falls.has(id):feet.origin.y-=pow(falls[id]/.68,2.)*2.55
   for dst:Vector2i in visible_ids[id]:
    batches[dst.x].set_instance_transform(dst.y,feet)
-   batches[dst.x].set_instance_custom_data(dst.y,dist_data if dst.x==1 or dst.x==4 else local_data)
-  if attracted.has(id) or falls.has(id):submitted_override[id]=true
+   batches[dst.x].set_instance_custom_data(dst.y,data)
+  submitted_override[id]=true

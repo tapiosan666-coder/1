@@ -15,7 +15,7 @@ func set_mode(value:String,force:bool=false)->bool:
  if changed:
   for a in actors:
    if a.female!=null:
-    a.female.set_variant("v19"if value=="v19"else"v20");a.record.stride_m=.62 if value=="v19"else .66;a.gait_phase=a.distance_walked/float(a.record.stride_m)
+    a.female.set_variant("v19"if value=="v19"else"v20");a.record.stride_m=.62 if value=="v19" else preload("res://shopper_gait_v40.gd").CYCLE_METRES;a.gait_phase=a.distance_walked/float(a.record.stride_m)
  return changed
 func _unhandled_key_input(e:InputEvent)->void:
  if not game.developer_mode():return

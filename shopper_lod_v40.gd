@@ -38,9 +38,9 @@ func setup(id:String)->void:
  transform=Transform3D(Basis(v(profile.basis[0]),v(profile.basis[1]),v(profile.basis[2])),v(profile.origin)).scaled(Vector3.ONE/scale_factor)
  custom_aabb=AABB(Vector3(-.8,-.24,-.88),Vector3(1.6,2.68,1.76))
 func sample(clip:String,seconds:float,gait:float,conversation:bool)->void:
- var row:=1 if clip=="Walk" else 2 if clip=="Browse" else 3 if clip=="SitIdle" else 4 if clip=="SitDown" else 5 if clip=="StandUp" else 6 if conversation else 0
+ var row:=7 if clip=="Pivot" else 1 if clip=="Walk" else 2 if clip=="Browse" else 3 if clip=="SitIdle" else 4 if clip=="SitDown" else 5 if clip=="StandUp" else 6 if conversation else 0
  var duration:float=maxf(.01,lengths[family][row])
- var phase:float=clampf(seconds/duration,0.,1.)*(SAMPLES-1) if row in [4,5] else fposmod(gait if row==1 else seconds/duration,1.)*SAMPLES
+ var phase:float=clampf(seconds/duration,0.,1.)*(SAMPLES-1) if row in [4,5] else fposmod(gait if row in [1,7] else seconds/duration,1.)*SAMPLES
  var f:=floori(phase)
  var pair:=Vector3(row*SAMPLES+f,row*SAMPLES+(mini(f+1,SAMPLES-1) if row in [4,5] else (f+1)%SAMPLES),phase-f)
  if pair!=last_frame:surface.set_shader_parameter("frames",pair);last_frame=pair
