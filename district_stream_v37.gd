@@ -22,7 +22,8 @@ var entrance_lights:Array[SpotLight3D]=[]
 func setup(scene:Node3D) -> void:
 	name="V37_Districts"
 	game=scene
-	use_worker=RenderingServer.get_video_adapter_name()!=""
+	var adapter:=RenderingServer.get_video_adapter_name().to_lower()
+	use_worker=not adapter.is_empty() and not adapter.contains("llvmpipe") and not adapter.contains("lavapipe")
 	var rows:Dictionary=scene.read_json("res://source/v37/cells.json")
 	for key:String in rows:
 		var p:Vector3=scene.v3(rows[key])
@@ -156,3 +157,13 @@ func _process(dt:float) -> void:
 		if last.distance_squared_to(p)>24.*24.:update_near()
 		else:schedule(p)
 	if not pending.is_empty() or not queue.is_empty():tick()
+
+
+func _exit_tree() -> void:
+	set_process(false)
+	for key:String in pending:
+		var path:=DIRECTORY+key+".scn"
+		var state:=ResourceLoader.load_threaded_get_status(path)
+		if state in [ResourceLoader.THREAD_LOAD_IN_PROGRESS,ResourceLoader.THREAD_LOAD_LOADED]:
+			ResourceLoader.load_threaded_get(path)
+	pending.clear()

@@ -605,7 +605,8 @@ func resident_counts()->Dictionary:
 func boot(g)->void:
  profile_last=Time.get_ticks_usec()
  get_viewport().use_occlusion_culling=true
- native_streaming = RenderingServer.get_video_adapter_name() != ""
+ var adapter:=RenderingServer.get_video_adapter_name().to_lower()
+ native_streaming = not adapter.is_empty() and not adapter.contains("llvmpipe") and not adapter.contains("lavapipe")
  game=g;initial_render_loop_was_enabled=RenderingServer.is_render_loop_enabled();RenderingServer.set_render_loop_enabled(false);game.hide();get_viewport().disable_3d=true;name="V30_Runtime";invalid_v31_scenes=g.read_json("res://source/v32/cache-policy.json").invalid_v31_scene_ids
  g.runtime_catalogs_v36 = g.read_json("res://assets/v36/catalog-index.json")
  var profile: Dictionary = g.read_json("res://source/v31/cache-profile.json")
