@@ -2,9 +2,13 @@
 config_version=5
 [application]
 config/name="FIND YOURSELF - v39"
+config/version="40"
 run/main_scene="res://main.tscn"
 run/max_fps=144
 config/features=PackedStringArray("4.6", "Forward Plus")
+[autoload]
+V40StreamCleanup="*res://stream_cleanup_v40.gd"
+
 [display]
 window/size/viewport_width=1920
 window/size/viewport_height=1080
@@ -12,6 +16,7 @@ window/size/window_width_override=1920
 window/size/window_height_override=1080
 window/vsync/vsync_mode=1
 [rendering]
+rendering_device/driver.windows="vulkan"
 renderer/rendering_method="forward_plus"
 renderer/rendering_method.mobile="forward_plus"
 textures/default_filters/use_nearest_mipmap_filter=false

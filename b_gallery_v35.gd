@@ -21,7 +21,10 @@ var refresh_elapsed := 0.0
 var shown_minute := -1
 
 
+var tiles_v40: Node
+
 func setup(scene: Node3D) -> void:
+ tiles_v40 = scene.get_node_or_null("V34_Mall_Art/GalleryTiles")
  game = scene
  name = "V35_B_Gallery"
  refresh_elapsed = 0.25
@@ -36,7 +39,12 @@ func _process(delta: float) -> void:
  update_clock()
 
 
+func prepare_arrival(point:Vector3, deadline_usec:int)->bool:
+ return tiles_v40==null or tiles_v40.prepare(point,deadline_usec,["B_Time"])
+
 func update_near() -> void:
+ if tiles_v40!=null:
+  return
  var player: Node3D = game.get("player")
  if not is_instance_valid(player):
   return

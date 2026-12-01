@@ -8,6 +8,7 @@ const MATERIALS := {
  "B":[Color("#946c44"), Color("#52675a"), Color("#ceae79"), Color("#ffdfb6")],
  "C":[Color("#a17955"), Color("#69665a"), Color("#d3bda4"), Color("#ffe7bc")]
 }
+var sites:=preload("res://baked_sites_v40.gd").new()
 var game: Node3D
 var zones: Array
 var resident: Dictionary = {}
@@ -20,20 +21,29 @@ func setup(scene: Node3D) -> void:
  game = scene
  name = "V36_Public_Courts"
  zones = game.read_json(CATALOG)
- update_near()
 
-func _process(delta: float) -> void:
- timer += delta
- if timer >= .32:
-  timer = 0.0
-  update_near()
+func _process(delta:float)->void:
+ var stream:Node=game.get_node_or_null("V30_Runtime")
+ if stream!=null and stream.is_traveling():return
+ if preload("res://stream_budget_v40.gd").submit(game,&"courts",_walk_step,delta):return
+ _walk_step(delta,Time.get_ticks_usec()+1600)
 
-func update_near() -> void:
+func _walk_step(delta:float,deadline:int)->void:
+ timer+=delta
+ if timer<.32 or Time.get_ticks_usec()>=deadline:return
+ timer=0.
+ update_near(deadline)
+ if last_query==Vector3.INF:timer=.32
+
+func update_near(deadline:int=0) -> void:
  if not is_instance_valid(game) or not is_instance_valid(game.get("player")): return
  var eye: Vector3 = game.player.position
  if eye.distance_squared_to(last_query)<1.:return
  last_query=eye
  for row: Dictionary in zones:
+  if deadline>0 and Time.get_ticks_usec()>=deadline:
+   last_query=Vector3.INF
+   return
   var at := Vector3(row.p[0],row.p[1],row.p[2])
   var radius2 := Vector2(at.x-eye.x,at.z-eye.z).length_squared()
   if resident.has(row.zone):
@@ -43,7 +53,14 @@ func update_near() -> void:
     remove_child(old)
     old.queue_free()
   elif radius2<81.0*81.0 and absf(at.y-eye.y)<9.0:
-   var node=build(row)
+   if deadline>0 and not sites.prepare(row.zone,deadline):
+    last_query=Vector3.INF
+    continue
+   var node=sites.claim(row.zone)
+   if node==null and sites.loading(row.zone):
+    last_query=Vector3.INF
+    continue
+   if node==null:node=build(row)
    add_child(node)
    resident[row.zone]=node
 
@@ -356,3 +373,14 @@ func build(row:Dictionary) -> Node3D:
   standard(bay,row,width,depth)
   if row.has("link"):bridge_plate(bay,row,width,depth)
  return bay
+
+func prepare_arrival(point:Vector3,deadline_usec:int)->bool:
+ var ready:=true
+ sites.begin(point)
+ for row:Dictionary in zones:
+  var p:=Vector3(row.p[0],row.p[1],row.p[2])
+  if resident.has(row.zone) or absf(p.y-point.y)>=9.:continue
+  if Vector2(p.x-point.x,p.z-point.z).length_squared()<81.*81. and not sites.prepare(row.zone,deadline_usec):ready=false
+ return ready
+
+func _exit_tree()->void:sites.clear()

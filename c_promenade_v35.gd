@@ -21,13 +21,21 @@ var materials: Dictionary
 var faces: Dictionary
 var solids: Dictionary
 
+var tiles_v40: Node
+
 func setup(game: Node3D) -> void:
+	tiles_v40 = game.get_node_or_null("V34_Mall_Art/GalleryTiles")
 	name = "V35_C_Promenade"
 	player = game.get("player")
 	display_font = game.get("font")
 	update_near()
 
+func prepare_arrival(point:Vector3, deadline_usec:int)->bool:
+	return tiles_v40==null or tiles_v40.prepare(point,deadline_usec,["C_Promenade"])
+
 func update_near() -> void:
+	if tiles_v40!=null:
+		return
 	if not is_instance_valid(player):
 		return
 	var p := player.global_position

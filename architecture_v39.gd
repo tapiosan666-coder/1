@@ -14,7 +14,11 @@ var spatial: Dictionary = {}
 var desired: Dictionary = {}
 var live: Dictionary = {}
 var requests: Dictionary = {}
+var retiring:Array[String]=[]
 var pending: Array[Dictionary] = []
+var arrival_point:=Vector3.INF
+var arrival_regions:Dictionary={}
+var arrival_meshes:Dictionary={}
 var finish: Material
 var last_cell := Vector3i(99999, 99999, 99999)
 var threaded := false
@@ -26,7 +30,7 @@ func setup(game: Node3D) -> void:
  player=game.player
  scene=game
  var adapter:=RenderingServer.get_video_adapter_name().to_lower()
- threaded=not adapter.is_empty() and not adapter.contains("llvmpipe") and not adapter.contains("lavapipe")
+ threaded=not adapter.is_empty()
  # Keep already-loaded architecture available while boot resources finish.
  call_deferred("open_index")
 
@@ -63,11 +67,12 @@ func refresh()->void:
  last_cell=sample
  desired.clear()
  pending.clear()
+ retiring.clear()
  for key:String in live.keys():
   var n:MeshInstance3D=live[key]
   var c:=n.position
   if Vector2(c.x-p.x,c.z-p.z).length_squared()>(LEAVE+CELL*.71)*(LEAVE+CELL*.71) or absf(c.y-p.y)>19.5:
-   live.erase(key);n.queue_free()
+   retiring.append(key)
  var origin:=Vector2i(floori(p.x/CELL),floori(p.z/CELL))
  for x in range(origin.x-4,origin.x+5):
   for z in range(origin.y-4,origin.y+5):
@@ -78,8 +83,46 @@ func refresh()->void:
     if not live.has(id) and not requests.has(id):pending.append(r)
  pending.sort_custom(func(a:Dictionary,b:Dictionary):return p.distance_squared_to(a.position)<p.distance_squared_to(b.position))
 
+func prepare_arrival(point:Vector3,deadline_usec:int)->bool:
+ if not started:return true
+ if arrival_point!=point:
+  arrival_point=point
+  arrival_regions.clear()
+  var origin:=Vector2i(floori(point.x/CELL),floori(point.z/CELL))
+  for x in range(origin.x-2,origin.x+3):
+   for z in range(origin.y-2,origin.y+3):
+    for record:Dictionary in spatial.get(Vector2i(x,z),[]):
+     if absf(record.position.y-point.y)<16.8 and near_distance(point,record)<42.*42.:
+      arrival_regions[record.id]=record
+  for key:String in arrival_meshes.keys():
+   if not arrival_regions.has(key):arrival_meshes.erase(key)
+ for key:String in arrival_regions:
+  if live.has(key) or arrival_meshes.has(key):continue
+  if Time.get_ticks_usec()>=deadline_usec:return false
+  var path:=DIRECTORY+key+".res"
+  if requests.has(key):
+   var status:=ResourceLoader.load_threaded_get_status(path)
+   if status==ResourceLoader.THREAD_LOAD_IN_PROGRESS:continue
+   requests.erase(key)
+   if status==ResourceLoader.THREAD_LOAD_LOADED:
+    arrival_meshes[key]=ResourceLoader.load_threaded_get(path)
+   else:arrival_meshes[key]=load(path)
+  elif threaded and requests.size()<2 and ResourceLoader.load_threaded_request(path,"ArrayMesh")==OK:
+   requests[key]=arrival_regions[key]
+  elif not threaded or requests.size()<2:arrival_meshes[key]=load(path)
+ for key:String in arrival_regions:
+  if not live.has(key) and not arrival_meshes.has(key):return false
+ return true
+
+func read_mesh(path:String)->Mesh:
+ var started:=Time.get_ticks_usec()
+ var mesh:Mesh=load(path)
+ preload("res://stream_budget_v40.gd").record_unit(&"facade_read",started)
+ return mesh
+
 func attach(r:Dictionary,mesh:Mesh)->void:
  if mesh==null or not desired.has(r.id) or live.has(r.id):return
+ var started_usec:=Time.get_ticks_usec()
  var n:=MeshInstance3D.new()
  n.name="Architecture_"+str(r.id)
  n.position=r.position
@@ -89,45 +132,69 @@ func attach(r:Dictionary,mesh:Mesh)->void:
  n.visibility_range_end=122.0
  n.visibility_range_end_margin=4.0
  add_child(n)
+ if r.shadows:
+  var runtime:=scene.get_node_or_null("V30_Runtime")
+  if runtime!=null and runtime.sun_cover!=null:runtime.sun_cover.prepare_one(n)
  live[r.id]=n
+ preload("res://stream_budget_v40.gd").record_unit(&"facade_mount",started_usec)
 
-func tick()->void:
- var start:=Time.get_ticks_usec()
+func tick(deadline:int=0)->void:
+ if deadline==0:deadline=Time.get_ticks_usec()+1600
  for key:String in requests.keys():
+  if Time.get_ticks_usec()>=deadline:return
   var item:Dictionary=requests[key]
   var path:String=DIRECTORY+key+".res"
   var status:=ResourceLoader.load_threaded_get_status(path)
   if status==ResourceLoader.THREAD_LOAD_IN_PROGRESS:continue
   requests.erase(key)
-  if status==ResourceLoader.THREAD_LOAD_LOADED:attach(item,ResourceLoader.load_threaded_get(path))
-  if Time.get_ticks_usec()-start>1600:return
+  if status==ResourceLoader.THREAD_LOAD_LOADED:
+   var resource:Mesh=ResourceLoader.load_threaded_get(path)
+   if desired.has(key):attach(item,resource)
+   elif arrival_regions.has(key):arrival_meshes[key]=resource
+  if Time.get_ticks_usec()>=deadline:return
  var count:=0
- while not pending.is_empty() and requests.size()<2 and count<2:
+ while not pending.is_empty() and requests.size()<2 and count<2 and Time.get_ticks_usec()<deadline:
   var r:Dictionary=pending.pop_front();var path:String=DIRECTORY+str(r.id)+".res"
   if live.has(r.id):continue
-  if threaded and ResourceLoader.load_threaded_request(path,"ArrayMesh")==OK:requests[r.id]=r
-  else:attach(r,load(path))
+  if arrival_meshes.has(r.id):
+   attach(r,arrival_meshes[r.id]);arrival_meshes.erase(r.id)
+  elif threaded and ResourceLoader.load_threaded_request(path,"ArrayMesh")==OK:requests[r.id]=r
+  else:attach(r,read_mesh(path))
   count+=1
-  if Time.get_ticks_usec()-start>1600:return
+  if Time.get_ticks_usec()>=deadline:return
+
+ while not retiring.is_empty() and Time.get_ticks_usec()<deadline:
+  var key:String=retiring.pop_back()
+  if not live.has(key) or desired.has(key):continue
+  var node:MeshInstance3D=live[key]
+  live.erase(key);node.queue_free()
 
 func update_near()->void:
  if not started:open_index()
  if lift_architecture!=null and is_instance_valid(player):
   lift_architecture.update(player.global_position)
  refresh()
+ if player.global_position.distance_squared_to(arrival_point)<1.:
+  for key:String in arrival_meshes.keys():
+   if desired.has(key):attach(arrival_regions[key],arrival_meshes[key]);arrival_meshes.erase(key)
  tick()
 
 func _process(dt:float)->void:
  if not started or not is_instance_valid(player):return
+ if preload("res://stream_budget_v40.gd").submit(scene,&"architecture",_walk_stream_step,dt):return
+ _walk_stream_step(dt,Time.get_ticks_usec()+1600)
+
+func _walk_stream_step(dt:float,deadline:int)->void:
  elapsed+=dt
+ if Time.get_ticks_usec()>=deadline:return
  if elapsed>=.22:
   elapsed=0.
   refresh()
-  lift_architecture.update(player.global_position)
- if not pending.is_empty() or not requests.is_empty():tick()
+  if Time.get_ticks_usec()<deadline:lift_architecture.update(player.global_position,deadline)
+ if not pending.is_empty() or not requests.is_empty() or not retiring.is_empty():tick(deadline)
 
 func _exit_tree()->void:
  for key:String in requests.keys():
   var path:=DIRECTORY+key+".res"
-  if ResourceLoader.load_threaded_get_status(path) in [ResourceLoader.THREAD_LOAD_IN_PROGRESS,ResourceLoader.THREAD_LOAD_LOADED]:ResourceLoader.load_threaded_get(path)
+  preload("res://resource_queue_v40.gd").abandon(path)
  requests.clear()

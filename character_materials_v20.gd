@@ -6,8 +6,13 @@ static func meshes(n:Node)->Array:
  return out
 static func apply(model:Node)->void:
  var shader=load("res://character_toon_v20.gdshader");var outline=load("res://character_outline_v20.gdshader")
+ var library:Resource=load("res://assets/v40/people/finish-reference.res")
+ var finishes:Dictionary=library.get_meta("materials") if library else {}
  for piece:MeshInstance3D in meshes(model):
   for i in piece.mesh.get_surface_count():
+   var slot:=str(piece.name)+"/"+str(i)
+   if finishes.has(slot):
+    piece.set_surface_override_material(i,finishes[slot]);continue
    var old=piece.mesh.surface_get_material(i)
    if not old is StandardMaterial3D:continue
    var tag:String=old.resource_name;var m=ShaderMaterial.new();m.shader=shader;m.set_shader_parameter("has_texture",old.albedo_texture!=null)

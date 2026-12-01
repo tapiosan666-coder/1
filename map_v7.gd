@@ -49,6 +49,7 @@ var result_floor_only: bool = true
 var destination_index_ready: bool = false
 var brand_registry: Dictionary = {}
 var geometry_cache: Dictionary = {}
+var prebaked_v40:=false
 var location_polygons: Dictionary = {}
 var map_labels: Array[Dictionary] = []
 var journal: RefCounted
@@ -358,8 +359,15 @@ func bake_polygons(geometry: Array, fill: Color, output: Array[Dictionary]) -> v
 func bake_selected_floor() -> void:
  var cache_key := wing + ":" + floor_label
  if geometry_cache.has(cache_key):
-  map_labels = geometry_cache[cache_key].labels
+  map_labels.assign(geometry_cache[cache_key].labels)
   return
+ if prebaked_v40 and map_rect==Rect2(407,163,1469,789):
+  var compiled:=preload("res://atlas_cache_v40.gd").read(wing+"-"+floor_label)
+  if not compiled.is_empty() and is_equal_approx(float(compiled.scale),scale_m) and offset.is_equal_approx(compiled.offset):
+   if geometry_cache.size()>=6:geometry_cache.erase(geometry_cache.keys()[0])
+   geometry_cache[cache_key]=compiled
+   map_labels.assign(compiled.labels)
+   return
  var shapes: Array[Dictionary] = []
  bake_polygons(selected.floor, Color("#364955"), shapes)
  bake_polygons(selected.public, Color("#52737f"), shapes)

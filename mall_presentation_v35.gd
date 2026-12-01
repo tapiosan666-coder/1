@@ -1,7 +1,7 @@
 extends Node
 
 const LOCATION_CHECK_MS := 1200
-const CONTROLS := "J  本当の自分を探す    WASD  移動    Shift  速歩    F  扉・EV    M  館内マップ    Esc  設定\nF1  A館    F2  B館    F3  C館    H  操作ガイド"
+const CONTROLS := "J  本当の自分を探す    WASD  移動    Shift  速歩    F  扉・EV    M  館内マップ    Esc  設定\nF1  A館    F2  B館    F3  C館    H  操作ガイド    F9  性能表示"
 
 var game: Node3D
 var controls: Label

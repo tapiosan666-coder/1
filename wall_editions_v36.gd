@@ -8,6 +8,8 @@ const CELL := 48.
 const LOAD_M := 54.
 const RETAIN_M := 68.
 
+var prefabs:=preload("res://baked_sites_v40.gd").new()
+var game_root:Node3D
 var player: Node3D
 var by_cell: Dictionary = {}
 var active: Dictionary = {}
@@ -19,6 +21,7 @@ var last_query := Vector3.INF
 var washers: Array[SpotLight3D] = []
 
 func setup(game: Node3D) -> void:
+ game_root=game
  name = "V36_Wall_Editions"
  player = game.player
  for color: Color in [Color("#6f513a"),Color("#54666a"),Color("#e4d6b9"),Color("#e5c58e")]:
@@ -45,20 +48,29 @@ func setup(game: Node3D) -> void:
   var cell := Vector2i(floori(point.x/CELL),floori(point.z/CELL))
   if not by_cell.has(cell): by_cell[cell] = []
   by_cell[cell].append(record)
- update_near()
 
-func _process(delta:float) -> void:
- elapsed += delta
- if elapsed >= .28:
-  elapsed = 0.
-  update_near()
+func _process(delta:float)->void:
+ var stream:Node=game_root.get_node_or_null("V30_Runtime")
+ if stream!=null and stream.is_traveling():return
+ if preload("res://stream_budget_v40.gd").submit(game_root,&"wall_art",_walk_step,delta):return
+ _walk_step(delta,Time.get_ticks_usec()+1600)
 
-func update_near() -> void:
+func _walk_step(delta:float,deadline:int)->void:
+ elapsed+=delta
+ if elapsed<.28 or Time.get_ticks_usec()>=deadline:return
+ elapsed=0.
+ update_near(deadline)
+ if last_query==Vector3.INF:elapsed=.28
+
+func update_near(deadline:int=0) -> void:
  if not is_instance_valid(player):return
  var p := player.global_position
  if p.distance_squared_to(last_query)<.16:return
  last_query=p
  for id:String in active.keys():
+  if deadline>0 and Time.get_ticks_usec()>=deadline:
+   last_query=Vector3.INF
+   return
   var root:Node3D = active[id]
   if absf(root.position.y-p.y-2.45)>7. or Vector2(root.position.x-p.x,root.position.z-p.z).length_squared()>RETAIN_M*RETAIN_M:
    active.erase(id)
@@ -69,6 +81,9 @@ func update_near() -> void:
    for d:Dictionary in by_cell.get(Vector2i(x,z),[]):
     var a:Vector3=d.point
     if not active.has(d.id) and absf(a.y-p.y-2.45)<5.5 and Vector2(a.x-p.x,a.z-p.z).length_squared()<LOAD_M*LOAD_M:
+     if deadline>0 and not prefabs.prepare("editions/"+str(d.id),deadline):
+      last_query=Vector3.INF
+      continue
      install(d)
  update_lights(p)
 
@@ -97,6 +112,31 @@ func box(tool:SurfaceTool,x:float,y:float,z:float,w:float,h:float,depth:float)->
  tool.append_from(mesh,0,Transform3D(Basis.IDENTITY,Vector3(x,y,z)))
 
 func install(d:Dictionary)->void:
+ var node:=prefabs.claim("editions/"+str(d.id))
+ if node==null and prefabs.loading("editions/"+str(d.id)):
+  last_query=Vector3.INF
+  return
+ if node==null:
+  make_original(d)
+  return
+ add_child(node)
+ active[d.id]=node
+
+func prepare_arrival(point:Vector3,deadline_usec:int)->bool:
+ var ready:=true
+ prefabs.begin(point)
+ for x in range(floori((point.x-LOAD_M)/CELL),floori((point.x+LOAD_M)/CELL)+1):
+  for z in range(floori((point.z-LOAD_M)/CELL),floori((point.z+LOAD_M)/CELL)+1):
+   for d:Dictionary in by_cell.get(Vector2i(x,z),[]):
+    if active.has(d.id):continue
+    var a:Vector3=d.point
+    if absf(a.y-point.y-2.45)<5.5 and Vector2(a.x-point.x,a.z-point.z).length_squared()<LOAD_M*LOAD_M:
+     if not prefabs.prepare("editions/"+str(d.id),deadline_usec):ready=false
+ return ready
+
+func _exit_tree()->void:prefabs.clear()
+
+func make_original(d:Dictionary)->void:
  var holder:=Node3D.new()
  holder.name=str(d.id).validate_node_name()
  holder.position=d.point

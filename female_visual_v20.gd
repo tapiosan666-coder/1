@@ -8,6 +8,7 @@ var expression_data:Dictionary
 var expression_blend:Dictionary={}
 var expression_target:Dictionary={}
 var face_meshes:Array=[]
+var expression_tracks:Array=[]
 var legacy:Node3D
 var reference_variant:String="v20"
 var actor_clock:float=0.
@@ -27,7 +28,16 @@ func _init()->void:
  model=load("res://assets/v20/character/FY-F-01.glb").instantiate();model.rotation.y=PI;add_child(model);load("res://character_materials_v20.gd").apply(model);rig=find_type(model,"Skeleton3D");animation=find_type(model,"AnimationPlayer");animation.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
  expression_data=JSON.parse_string(FileAccess.get_file_as_string("res://source/v20/expressions.json"))
  for piece:MeshInstance3D in load("res://character_materials_v20.gd").meshes(model):
-  if piece.mesh.get_blend_shape_count()>0:face_meshes.append(piece)
+  if piece.mesh.get_blend_shape_count()>0:
+   face_meshes.append(piece)
+   for i in piece.mesh.get_blend_shape_count():
+    var tag:=str(piece.mesh.get_blend_shape_name(i))
+    var used:Dictionary={}
+    for item in expression_data.values():
+     for key in item.weights:
+      if tag.ends_with(str(key)):used[key]=true
+    var lid:=tag.ends_with("Fcl_EYE_Close")
+    if lid or not used.is_empty():expression_tracks.append({"piece":piece,"index":i,"keys":used.keys(),"lid":lid,"last":-1.})
  for clip:StringName in animation.get_animation_list():
   var a=animation.get_animation(clip)
   if clip in["Idle","Walk","SitIdle","Browse","TurnLeft","TurnRight"]:a.loop_mode=Animation.LOOP_LINEAR
@@ -55,13 +65,14 @@ func apply_expression(dt:float,force:bool=false)->void:
  if not force:
   blink_clock+=dt;var t:float=fmod(blink_clock,4.7)
   if t<.18:blink=sin(t/.18*PI)
- for piece:MeshInstance3D in face_meshes:
-  for i in piece.mesh.get_blend_shape_count():
-   var tag:String=str(piece.mesh.get_blend_shape_name(i));var value:float=0.
-   for key in expression_blend:
-    if tag.ends_with(str(key)):value+=float(expression_blend[key])
-   if tag.ends_with("Fcl_EYE_Close"):value=maxf(value,blink*(1.-float(expression_blend.get("Fcl_ALL_Joy",0.))))
-   piece.set_blend_shape_value(i,clampf(value,0.,1.))
+ for track:Dictionary in expression_tracks:
+  var value:=0.
+  for key in track["keys"]:value+=float(expression_blend.get(key,0.))
+  if track.lid:value=maxf(value,blink*(1.-float(expression_blend.get("Fcl_ALL_Joy",0.))))
+  value=clampf(value,0.,1.)
+  if not is_equal_approx(value,track.last):
+   track.piece.set_blend_shape_value(track.index,value)
+   track.last=value
 func deterministic_pose(clip:String,time_seconds:float,gait:float=0.)->void:
  if reference_variant=="v19"and legacy!=null:
   var old_clip:String=clip if legacy.animation.has_animation(clip)else"Idle";legacy.animation.stop();legacy.animation.play(old_clip,0.);var duration:float=legacy.animation.get_animation(old_clip).length;legacy.animation.seek(fmod(gait,1.)*duration if old_clip=="Walk"else minf(time_seconds,duration),true);legacy.animation.advance(0.);legacy.current_clip=old_clip;legacy.rig.force_update_all_bone_transforms();current_clip=old_clip;return

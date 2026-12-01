@@ -9,6 +9,8 @@ var field_kit
 var venues
 var mall_presentation: Node
 var frame_times:Array=[]
+var performance_v40:CanvasLayer
+var catalog_hash_ok_v40:Dictionary={}
 var results:Dictionary={}
 var mode:String="interactive"
 var preview:bool=false
@@ -78,7 +80,9 @@ func read_json(p:String):
  var value
  if runtime_catalogs_v36.has(p):
   var descriptor: Dictionary = runtime_catalogs_v36[p]
-  if descriptor.sha256 == FileAccess.get_sha256(p):
+  if not catalog_hash_ok_v40.has(p):
+   catalog_hash_ok_v40[p] = OS.has_feature("template") or descriptor.sha256 == FileAccess.get_sha256(p)
+  if catalog_hash_ok_v40[p]:
    var compiled := FileAccess.open_compressed(descriptor.path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
    if compiled != null:
     value = compiled.get_var(false)
@@ -108,6 +112,9 @@ func load_geometry(path:String)->Dictionary:
  return head
 func _ready()->void:
  if FileAccess.file_exists("res://assets/v30/world/index.json")and not OS.get_cmdline_user_args().has("--rebuild-world")and mode!="authoring-bake-v30":
+  performance_v40=preload("res://performance_v40.gd").new()
+  add_child(performance_v40)
+  performance_v40.setup(self)
   var runtime=load("res://world_stream_v30.gd").new()
   add_child(runtime)
   await runtime.boot(self)
@@ -460,7 +467,7 @@ func install_v39() -> void:
  var architecture = load("res://architecture_v39.gd").new()
  add_child(architecture)
  architecture.setup(self)
- var retail = load("res://retail_v39.gd").new()
+ var retail = load("res://retail_v40.gd").new()
  add_child(retail)
  retail.setup(self)
 
@@ -575,6 +582,8 @@ func add_vector_sign(d:Dictionary)->void:
  if old_sign_hidden(d):return
  var n=Label3D.new();n.font=font;n.text=d.text;n.font_size=38;n.pixel_size=min(.009,float(d.w)/max(font.get_string_size(str(d.text),HORIZONTAL_ALIGNMENT_LEFT,-1,38).x,1.));n.outline_size=4;n.modulate=Color(.2,.30,.28);n.position=v3(d.p);var normal=Vector3(d.n[0],0,d.n[1]);n.basis=Basis(Vector3.UP.cross(normal),Vector3.UP,normal);add_child(n)
 func _input(e:InputEvent)->void:
+ if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F9 and not (developer_mode() and e.shift_pressed) and is_instance_valid(performance_v40):
+  performance_v40.toggle();get_viewport().set_input_as_handled();return
  if ui==null or mode!="interactive":return
  var runtime = get_node_or_null("V30_Runtime")
  if runtime != null and runtime.is_traveling():

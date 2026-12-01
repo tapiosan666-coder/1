@@ -41,6 +41,7 @@ var timeline:=0.
 var save_tick:=0.
 var visit_tick:=0.
 var save_point:=[]
+var snapshot_revision:=0
 var snap_points:=PackedVector3Array()
 var snap_left:=0.
 var snap_radius:=0.
@@ -80,7 +81,7 @@ func enter_run(fresh:bool=false,seed_value:int=-1)->bool:
   technique_delays=d.get("techniques",{}).duplicate();gun_equipped=d.get("gun",false) and run.upgrades.gun>0;extras=d.get("extras",{}).duplicate(true)
   var cds:Array=d.get("timers",[0.,0.,0.,0.]);reload_left=cds[0];sonar_left=cds[1];pulse_left=cds[2];chain_left=cds[3]
   save_point=d.get("place",[]);journal.close()
-  if save_point.size()==5:place_player(Vector3(save_point[0],save_point[1],save_point[2]),save_point[3],save_point[4])
+  if save_point.size()==5:request_player_location(Vector3(save_point[0],save_point[1],save_point[2]),save_point[3],save_point[4],"再開地点")
   run_restored.emit()
  else:
   technique_delays={};run=Rules.new(Rules.FULL_POPULATION,seed_value);elapsed=0.;extras={};reload_left=0.;sonar_left=0.;pulse_left=0.;chain_left=0.;gun_delay=0.;ammo=run.magazine_size()
@@ -91,6 +92,12 @@ func enter_run(fresh:bool=false,seed_value:int=-1)->bool:
 func active_play()->bool:
  if not active or run==null or run.won or game.ui==null or game.ui.overlay!="" or not game.player.input_enabled:return false
  var stream=game.get_node_or_null("V30_Runtime");return stream==null or not stream.is_traveling()
+func request_player_location(p:Vector3,yaw:float,pitch:float,label:String)->bool:
+ var stream=game.get_node_or_null("V30_Runtime")
+ if stream and stream.has_method("request_location"):
+  return stream.request_location(p,yaw,pitch,label)
+ place_player(p,yaw,pitch)
+ return true
 func place_player(p:Vector3,yaw:float,pitch:float)->void:
  var stream=game.get_node_or_null("V30_Runtime");game.player.position=p+Vector3.UP*.055
  game.player.rotation.y=yaw;game.player.camera.rotation.x=pitch
@@ -117,8 +124,13 @@ func clear_sight(start:Vector3,end:Vector3)->bool:
 func aim_list(distance:float)->Array[int]:
  var choices:Array=[]
  var camera:Camera3D=game.player.camera;var eye:=camera.global_position;var fwd:Vector3=-camera.global_basis.z
- for id:int in nearby(eye,distance+1.):
-  var start:=person_position(id);var breast:=start+Vector3.UP*1.08;var along:float=(breast-eye).dot(fwd)
+ if not active or not crowd:return []
+ var radius:=distance+1.
+ for id:int in crowd.seek_area(eye,radius):
+  if run.eliminated[id]:continue
+  var start:=person_position(id)
+  if start.distance_squared_to(eye)>radius*radius:continue
+  var breast:=start+Vector3.UP*1.08;var along:float=(breast-eye).dot(fwd)
   if along<.08:continue
   var projected:=eye+fwd*along;var center:=start+Vector3.UP*clampf(projected.y-start.y,.32,1.61)
   along=(center-eye).dot(fwd)
@@ -205,7 +217,7 @@ func reveal_all(seconds:float)->void:
  snapshot(0.,seconds)
 func snapshot(radius:float,seconds:float)->void:
  if not active:return
- snap_points.clear();snap_center=game.player.position;snap_radius=radius;snap_left=seconds
+ snap_points.clear();snap_center=game.player.position;snap_radius=radius;snap_left=seconds;snapshot_revision+=1
  if radius>0.:
   for id:int in nearby(snap_center,radius):snap_points.append(person_position(id))
  else:
@@ -228,10 +240,14 @@ func travel(tag:String)->void:
   status("この地点へは、移動スキルと案内地点の訪問が必要です。");return
  for way in layout.destinations:
   if tag!=way.wing+"-"+way.floor:continue
-  journal.close();game.ui.close();place_player(game.v3(way.p),game.player.rotation.y,0.);status("%s館 %s　%s 前"%[way.wing,way.floor,way.store]);return
+  var label:="%s館 %s　%s 前"%[way.wing,way.floor,way.store]
+  journal.close();game.ui.close()
+  if request_player_location(game.v3(way.p),game.player.rotation.y,0.,label):status(label)
+  return
 func save_progress()->void:
  if not active or not run or suppress_saves:return
- if game.player.is_on_floor() and game.player.belt_id.is_empty() and game.player.position.is_finite():
+ var motion=game.get_node_or_null("V30_Runtime")
+ if (motion==null or not motion.is_traveling()) and game.player.is_on_floor() and game.player.belt_id.is_empty() and game.player.position.is_finite():
   var p:Vector3=game.player.position;save_point=[p.x,p.y,p.z,game.player.rotation.y,game.player.camera.rotation.x]
  if game.get("field_kit") and game.field_kit.has_method("flush_state"):game.field_kit.flush_state()
  var gone:Array=[];var partial:Dictionary={}
@@ -308,9 +324,10 @@ func update_appearance()->void:
  var skin_index:=clampi(int(appearance.get("skin",0)),0,2)
  var hair_index:=clampi(int(appearance.get("hair",0)),0,2)
  var width_index:=clampi(int(appearance.get("width",1)),0,2)
- crowd.material.set_shader_parameter("skin_tone",[Color("c9a48e"),Color("ad8063"),Color("e1bdac")][skin_index])
- crowd.material.set_shader_parameter("hair_tone",[Color("3b302f"),Color("543b32"),Color("795746")][hair_index])
- crowd.material.set_shader_parameter("face_width",[.93,1.,1.08][width_index])
+ for mat:ShaderMaterial in [crowd.material,crowd.distance_material,crowd.distant_material]:
+  mat.set_shader_parameter("skin_tone",[Color("c9a48e"),Color("ad8063"),Color("e1bdac")][skin_index])
+  mat.set_shader_parameter("hair_tone",[Color("3b302f"),Color("543b32"),Color("795746")][hair_index])
+  mat.set_shader_parameter("face_width",[.93,1.,1.08][width_index])
 func _exit_tree()->void:
  if active and is_instance_valid(game) and is_instance_valid(game.player) and is_instance_valid(crowd):
   save_progress()

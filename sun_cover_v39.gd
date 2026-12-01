@@ -75,10 +75,14 @@ func under_opaque_roof(bounds:AABB)->bool:
 func prepare(root_node:Node3D)->void:
  if not calibrated:return
  for n:GeometryInstance3D in root_node.find_children("*","GeometryInstance3D",true,false):
-  if n.layers!=1 or n.cast_shadow!=GeometryInstance3D.SHADOW_CASTING_SETTING_ON:continue
-  if not (n is MeshInstance3D or n is MultiMeshInstance3D):continue
-  var bounds:AABB=n.global_transform*n.get_aabb()
-  tested_instances+=1
-  if under_opaque_roof(bounds):
-   n.layers=COVER_LAYER
-   sheltered_instances+=1
+  prepare_one(n)
+
+func prepare_one(n:GeometryInstance3D)->void:
+ if not calibrated:return
+ if n.layers!=1 or n.cast_shadow!=GeometryInstance3D.SHADOW_CASTING_SETTING_ON:return
+ if not (n is MeshInstance3D or n is MultiMeshInstance3D):return
+ var bounds:AABB=n.global_transform*n.get_aabb()
+ tested_instances+=1
+ if under_opaque_roof(bounds):
+  n.layers=COVER_LAYER
+  sheltered_instances+=1

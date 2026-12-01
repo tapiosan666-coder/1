@@ -73,6 +73,16 @@ func run()->void:
  for id in 5000:
   if mode.crowd.tracks[id].length()>.1:walking+=1
  check("prescribed population and 15 areas",mode.crowd.homes.size()==5000 and mode.crowd.areas.size()==15,walking)
+ mode.snapshot(0.,6.)
+ mode.journal.update_hud()
+ var radar=mode.journal.radar
+ var revision:int=radar.cached_revision
+ var first_size:int=mode.snap_points.size()
+ mode.journal.radar_floor=2;mode.journal.update_hud()
+ check("city sonar retains 5,000 fixed points and changes dial cache with floor",first_size==5000 and radar.cached_revision==revision and radar.cached_floor==2)
+ mode.snapshot(15.,4.);mode.journal.update_hud()
+ check("local snapshot refreshes captured points and HUD",radar.cached_revision==revision+1 and mode.snap_points.size()<5000 and mode.snap_radius==15.)
+ mode.snap_left=0.;mode.journal.update_hud()
  var data:Dictionary=mode.layout.areas["A-1F"];var fake:int=data.start
  while fake==target or mode.crowd.rows[fake][6]==1:fake+=1
  var framed:bool=await frame_person(fake);check("physical floor plus camera aim",framed,{"id":fake,"mouse":Input.mouse_mode})
@@ -82,7 +92,7 @@ func run()->void:
   var visible_batches:Array=[]
   for batch:MultiMesh in mode.crowd.batches:visible_batches.append(batch.visible_instance_count)
   var f=FileAccess.open(output.path_join("camera-batches.json"),FileAccess.WRITE)
-  f.store_string(JSON.stringify({"map":"A-1F","simulated_id":fake,"camera":str(game.player.camera.global_position),"within_15m":visible_batches[0],"LOD_15_to_62m":visible_batches[1],"satchels":visible_batches[2],"carriers":visible_batches[3],"method":"Culled MultiMesh submissions for the scan test camera, inspected in the live engine. This is not a GPU draw-call counter."}," "));f.close()
+  f.store_string(JSON.stringify({"map":"A-1F","simulated_id":fake,"camera":str(game.player.camera.global_position),"within_15m":visible_batches[0],"LOD_15_to_38m":visible_batches[1],"LOD_38_to_62m":visible_batches[4],"satchels":visible_batches[2],"carriers":visible_batches[3],"method":"Culled MultiMesh submissions for the scan test camera, inspected in the live engine. This is not a GPU draw-call counter."}," "));f.close()
   await check_obstruction(fake)
  await capture("02-identity")
  await button(true)
@@ -100,6 +110,9 @@ func run()->void:
  mode.save_progress();mode.leave_run();check("free exploration preserves records",not mode.active and mode.pending.true_id==target)
  # Reopen the last disk generation through the same entry used after restarting from the frontend.
  mode.pending=mode.store.latest();mode.enter_run(false)
+ var stream=game.get_node("V30_Runtime")
+ var deadline:=Time.get_ticks_msec()+180000
+ while stream.is_traveling() and Time.get_ticks_msec()<deadline:await process_frame
  check("reload restores fixed target, AP, prior eliminations and equipment",mode.run.true_id==target and mode.run.eliminated[fake]==1 and mode.run.upgrades.handheld_speed==1)
  mode.resolve(target,Rules.Source.SPECIAL);check("special locates without winning",mode.run.located and not mode.run.won)
  framed=await frame_person(target);check("true target reachable for test",framed,target)

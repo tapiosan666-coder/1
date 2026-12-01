@@ -1,5 +1,4 @@
 extends Node3D
-static var cast_scenes:Dictionary={}
 var model:Node3D
 var rig:Skeleton3D
 var animation:AnimationPlayer
@@ -13,9 +12,8 @@ func find_type(node:Node,type:String):
   if found!=null:return found
  return null
 func _init(model_path:String="res://assets/v19/character/ReferenceFemale.glb")->void:
- if not cast_scenes.has(model_path):
-  cast_scenes[model_path]=load(model_path) as PackedScene
- model=cast_scenes[model_path].instantiate();model.rotation.y=PI;add_child(model);rig=find_type(model,"Skeleton3D");animation=find_type(model,"AnimationPlayer");animation.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+ var cast_scene:=load(model_path) as PackedScene
+ model=cast_scene.instantiate();model.rotation.y=PI;add_child(model);rig=find_type(model,"Skeleton3D");animation=find_type(model,"AnimationPlayer");animation.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
  for name in animation.get_animation_list():
   if name in["Idle","Walk","SitIdle","Browse"]:animation.get_animation(name).loop_mode=Animation.LOOP_LINEAR
  for piece in all_meshes(model):

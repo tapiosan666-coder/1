@@ -170,7 +170,7 @@ func update_hud()->void:
  status_box.visible=free;reticle.visible=mode.active and free;aim_label.visible=reticle.visible;scan_progress.visible=reticle.visible and mode.charge_ratio>0.
  radar.visible=mode.active and mode.snap_left>0. and free;radar_caption.visible=radar.visible
  if radar.visible:
-  radar.dial_floor=radar_floor;radar.queue_redraw()
+  radar.dial_floor=radar_floor;radar.refresh()
   radar_caption.text=("全域 "+["B1","1F","2F","3F","RF"][radar_floor+1]+"　[ / ] 切替" if mode.snap_radius==0. else "ソナー　周囲 %dm"%mode.snap_radius)+"　%.1fs"%mode.snap_left
  if not mode.active:
   status_line.text="J　｜　FIND YOURSELF";status_help.text="本当の自分を探す" if mode.pending.is_empty() else "保存した探索を再開";return

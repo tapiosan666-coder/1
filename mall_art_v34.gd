@@ -14,9 +14,15 @@ var materials: Dictionary = {}
 var batch: Dictionary = {}
 var checked_time := 0.0
 
+var tiles_v40: Node
+
 func setup(scene: Node3D) -> void:
  game = scene
  name = "V34_Mall_Art"
+ tiles_v40 = preload("res://gallery_tiles_v40.gd").new()
+ tiles_v40.name="GalleryTiles"
+ add_child(tiles_v40)
+ tiles_v40.setup(scene)
  checked_time = .25
 
 func _process(delta: float) -> void:
@@ -25,7 +31,12 @@ func _process(delta: float) -> void:
   checked_time = 0.
   update_near()
 
+func prepare_arrival(point:Vector3, deadline_usec:int)->bool:
+ return tiles_v40==null or tiles_v40.prepare(point,deadline_usec,["Rivora","Suvel","Terrune","Courtyard"])
+
 func update_near() -> void:
+ if tiles_v40!=null:
+  return
  var player: Node3D = game.get("player")
  if not is_instance_valid(player):
   return

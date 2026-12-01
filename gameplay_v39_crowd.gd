@@ -24,6 +24,41 @@ var clock:=0.
 var finished:=false
 var near_mesh:Mesh
 var far_mesh:Mesh
+var distance_material:ShaderMaterial
+var distant_material:ShaderMaterial
+var base_pose:Array[Transform3D]=[]
+var base_data:=PackedColorArray()
+var close_data:=PackedColorArray()
+var lane_bounds:Array[AABB]=[]
+var tile_bounds:Dictionary={}
+var floor_min:=10000
+var floor_max:=-10000
+var previous:Array=[[],[],[],[],[]]
+var submitted_override:Dictionary={}
+var last_direction:=Vector3.ZERO
+var last_fov:=-1.
+var was_overridden:=false
+var visible_ids:Dictionary={}
+var visibility_dirty:=true
+var shader_clock:=INF
+var lane_times:=PackedFloat64Array()
+var stationary:=PackedByteArray()
+
+func _prepare_lane(id:int,row:Array,home:Vector3,path:Vector3,key:Vector3i)->void:
+ var length_m:=path.length()
+ var yaw:float=atan2(-path.x,-path.z) if length_m>.01 else float(row[5])
+ var size:=.955+.007*(id%13)
+ base_pose.append(Transform3D(Basis(Vector3.UP,yaw).scaled_local(Vector3.ONE*size),home))
+ base_data.append(Color(float(id%1024),float((id >> 10)*4+int(row[6])),length_m,0.))
+ close_data.append(Color(fposmod(float(id)*.371,1.),float(row[6]),float(id%12),(.86+float(id%9)*.035)/1.18 if int(row[6])==1 else .18))
+ stationary.append(int(length_m<.01))
+ lane_times.append(length_m/(.86+float(id%9)*.035))
+ var feet:=AABB(home-Vector3(.68,.2,.68),Vector3(1.36,2.44,1.36))
+ feet=feet.merge(AABB(feet.position+path,feet.size))
+ lane_bounds.append(feet)
+ tile_bounds[key]=feet if not tile_bounds.has(key) else (tile_bounds[key] as AABB).merge(feet)
+ floor_min=mini(floor_min,key.y);floor_max=maxi(floor_max,key.y)
+
 func setup(controller,layout:Dictionary)->void:
  mode=controller;rows=layout.records;areas=layout.areas
  for i in rows.size():
@@ -31,6 +66,7 @@ func setup(controller,layout:Dictionary)->void:
   tracks.append(Vector3(s[3],0.,s[4]));var k:=tile(home)
   if not grid.has(k):grid[k]=[]
   grid[k].append(i)
+  _prepare_lane(i,s,home,tracks[i],k)
  tags.resize(rows.size())
  for key:String in areas:
   var zone:Dictionary=areas[key]
@@ -42,14 +78,24 @@ func setup(controller,layout:Dictionary)->void:
  var clothes:=PackedColorArray()
  for hex in ["596d80","9b6858","668578","86758f","c28161","556463","ada093","756969","516785","ad9372","7d8772","a58b99"]:clothes.append(Color(hex).srgb_to_linear())
  material.set_shader_parameter("outfits",clothes)
- near_mesh=load("res://assets/gameplay/pedestrian.res");far_mesh=load("res://assets/gameplay/pedestrian-far.res")
- var library:Array[Mesh]=[near_mesh,far_mesh,preload("res://assets/gameplay/satchel.res"),preload("res://assets/gameplay/carrier.res")]
+ distance_material=ShaderMaterial.new()
+ distance_material.shader=load("res://assets/gameplay/v40/distance.gdshader")
+ distance_material.set_shader_parameter("baked_vertices",ImageTexture.create_from_image(load("res://assets/gameplay/v40/distance-poses.res")))
+ distance_material.set_shader_parameter("outfits",clothes)
+ distant_material=distance_material.duplicate()
+ distant_material.set_shader_parameter("distant_pose_steps",true)
+ near_mesh=load("res://assets/gameplay/pedestrian.res");far_mesh=load("res://assets/gameplay/v40/mid.res")
+ var library:Array[Mesh]=[near_mesh,far_mesh,preload("res://assets/gameplay/satchel.res"),preload("res://assets/gameplay/carrier.res"),load("res://assets/gameplay/v40/far.res")]
  for i in library.size():
   var mm:=MultiMesh.new();mm.transform_format=MultiMesh.TRANSFORM_3D;mm.use_custom_data=true;mm.mesh=library[i]
   mm.instance_count=48;mm.visible_instance_count=0
-  var group:=MultiMeshInstance3D.new();group.multimesh=mm;group.material_override=material
-  group.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if i==1 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-  add_child(group);batches.append(mm)
+  var group:=MultiMeshInstance3D.new();group.multimesh=mm;group.material_override=distant_material if i==4 else (distance_material if i==1 else material)
+  group.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if i==1 or i==4 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+  group.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
+  add_child(group)
+  # Slots change owners as the camera turns. Their lane animation is interpolated in the shader.
+  RenderingServer.multimesh_set_physics_interpolated(mm.get_rid(),false)
+  batches.append(mm)
 func tile(pos:Vector3)->Vector3i:
  return Vector3i(floori(pos.x/TILE),floori(pos.y/5.),floori(pos.z/TILE))
 func seek_area(p:Vector3,r:float)->Array[int]:
@@ -61,14 +107,13 @@ func seek_area(p:Vector3,r:float)->Array[int]:
   return ids
  for x in range(lo.x,hi.x+1):
   for z in range(lo.z,hi.z+1):
-   for y in range(lo.y,hi.y+1):
-    for id:int in grid.get(Vector3i(x,y,z),[]):ids.append(id)
+   for y in range(maxi(lo.y,floor_min),mini(hi.y,floor_max)+1):
+    var cell:=Vector3i(x,y,z)
+    if grid.has(cell):ids.append_array(grid[cell])
  return ids
 func walk_phase(id:int)->Vector2:
- var length:=tracks[id].length()
- if length<.01:return Vector2.ZERO
- var speed:=.86+float(id%9)*.035
- var travel:=length/speed
+ if stationary[id]:return Vector2.ZERO
+ var travel:=lane_times[id]
  var rest:=1.4+float(id%6)*.42
  var cycle:=2.*(travel+rest)
  var step:=fposmod(clock+float(id%103)*.431,cycle)
@@ -78,7 +123,7 @@ func walk_phase(id:int)->Vector2:
  return Vector2.ZERO
 func walk_heading(id:int)->float:
  var path:=tracks[id]
- var travel:=path.length()/(.86+float(id%9)*.035)
+ var travel:=lane_times[id]
  var rest:=1.4+float(id%6)*.42
  var step:=fposmod(clock+float(id%103)*.431,2.*(travel+rest))
  var yaw:=atan2(-path.x,-path.z)
@@ -88,6 +133,7 @@ func walk_heading(id:int)->float:
  return yaw+PI*(1.-smoothstep(rest*.16,rest*.83,step-2.*travel-rest))
 func position_of(id:int)->Vector3:
  if id<0 or id>=homes.size():return Vector3.INF
+ if stationary[id]:return homes[id]
  var phase:=walk_phase(id)
  if attracted.has(id):
   var v:Array=attracted[id]
@@ -98,8 +144,10 @@ func attract(center:Vector3,seconds:float)->void:
  for i in mode.nearby(center,18.):
   var path:=tracks[i];var length:=path.length_squared()
   if length<.05 or not mode.clear_sight(center+Vector3.UP,position_of(i)+Vector3.UP):continue
+  visibility_dirty=true
   attracted[i]=[clock,clock+seconds,clampf((center-homes[i]).dot(path)/length,0.,1.)]
 func on_resolved(id:int)->void:
+ visibility_dirty=true
  falls[id]=0.
  if mode.game.player.position.distance_squared_to(position_of(id))>48.*48.:return
  var piece:=MeshInstance3D.new();piece.mesh=disc;piece.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -108,6 +156,7 @@ func on_resolved(id:int)->void:
 func reset()->void:
  for p in apertures.values():p.queue_free()
  apertures.clear();clock=0.;falls.clear();attracted.clear();last_center=Vector3.INF;near_ids.clear()
+ previous=[[],[],[],[],[]];submitted_override.clear();visible_ids.clear();last_direction=Vector3.ZERO;visibility_dirty=true
  for mm in batches:mm.visible_instance_count=0
 func _process(dt:float)->void:
  if not mode or not mode.active:return
@@ -115,7 +164,8 @@ func _process(dt:float)->void:
  var frozen:bool=mode.game.get("field_kit")!=null and mode.game.field_kit.freeze_active()
  if not paused and not frozen:clock+=dt
  for id:int in attracted.keys():
-  if clock>=attracted[id][1]:attracted.erase(id)
+  if clock>=attracted[id][1]:
+   attracted.erase(id);visibility_dirty=true
  if not paused:
   for id:int in falls.keys():
    falls[id]+=dt
@@ -124,43 +174,111 @@ func _process(dt:float)->void:
     apertures[id].scale=Vector3.ONE*maxf(.01,sqrt(pulse))
     apertures[id].material_override.set_shader_parameter("collapse",1.-pulse)
    if falls[id]>.68:
-    falls.erase(id)
+    falls.erase(id);visibility_dirty=true
     if apertures.has(id):apertures[id].queue_free();apertures.erase(id)
- if material:material.set_shader_parameter("motion_clock",clock)
+ if clock!=shader_clock:
+  shader_clock=clock
+  material.set_shader_parameter("motion_clock",clock)
+  distance_material.set_shader_parameter("motion_clock",clock)
+  distant_material.set_shader_parameter("motion_clock",clock)
  var p:Vector3=mode.game.player.position
+ var camera:Camera3D=mode.game.player.camera
+ var direction:Vector3=-camera.global_basis.z if camera else Vector3.FORWARD
+ var overrides:=not attracted.is_empty() or not falls.is_empty()
  render_elapsed+=dt;candidate_clock+=dt
- if last_center.distance_squared_to(p)>4.0 or candidate_clock>.58:
-  near_ids=seek_area(p,VISIBLE_RADIUS);last_center=p;candidate_clock=0.;render_elapsed=1.
- if render_elapsed<.065:return
- render_elapsed=0.;render_near(p)
+ var moved:=last_center.distance_squared_to(p)>.09
+ var rotated:=last_direction.dot(direction)<.9998
+ var lens:=camera.fov if camera else 0.
+ if moved or rotated or last_fov!=lens or candidate_clock>.22 or visibility_dirty or was_overridden!=overrides:
+  refresh_visibility(p,camera)
+  last_center=p;last_direction=direction;last_fov=lens;candidate_clock=0.;render_elapsed=0.
+  render_near(p);visibility_dirty=false
+ elif not visible_ids.is_empty() and render_elapsed>=.025:
+  render_elapsed=0.;update_overrides()
+ was_overridden=overrides
+
+func refresh_visibility(p:Vector3,camera:Camera3D)->void:
+ near_ids.clear()
+ var planes:Array[Plane]=camera.get_frustum() if camera else []
+ var extra:=VISIBLE_RADIUS+8.
+ var lo:=tile(p-Vector3(extra,11.6,extra));var hi:=tile(p+Vector3(extra,11.6,extra))
+ for x in range(lo.x,hi.x+1):
+  for z in range(lo.z,hi.z+1):
+   for y in range(maxi(floor_min,lo.y),mini(floor_max,hi.y)+1):
+    var key:=Vector3i(x,y,z)
+    if not tile_bounds.has(key):continue
+    var box:AABB=tile_bounds[key]
+    var center:=box.get_center();var half:=box.size*.5
+    var visible:=true
+    for plane in planes:
+     if plane.distance_to(center)>plane.normal.abs().dot(half)+5.:
+      visible=false;break
+    if visible:near_ids.append_array(grid[key])
+
 func render_near(p:Vector3)->void:
- var buckets:Array=[[],[],[],[]];var bounds:Array=[AABB(),AABB(),AABB(),AABB()]
+ var buckets:Array=[[],[],[],[],[]]
+ var camera:Camera3D=mode.game.player.camera
+ var planes:Array[Plane]=camera.get_frustum() if camera else []
  for id in near_ids:
   if mode.run.eliminated[id] and not falls.has(id):continue
   var pos:=position_of(id);var d:=p.distance_squared_to(pos)
   if d>VISIBLE_RADIUS*VISIBLE_RADIUS or absf(p.y-pos.y)>11.5:continue
-  var bi:=0 if d<15.*15. else 1
-  if mode.game.player.camera and d>3 and not mode.game.player.camera.is_position_in_frustum(pos+Vector3.UP) and not mode.game.player.camera.is_position_in_frustum(pos+Vector3.UP*1.8):continue
-  var role:int=rows[id][6];var yaw:float=rows[id][5]
+  var edge_margin:=.9+sqrt(d)*.020
+  var outside:=false
+  for plane in planes:
+   if plane.distance_to(pos+Vector3.UP)>edge_margin:
+    outside=true;break
+  if outside:continue
+  var group:=0 if d<225. else (1 if d<1444. else 4)
+  buckets[group].append(id)
+  if d<961.:
+   if id%6==1:buckets[2].append(id)
+   elif id%6==3:buckets[3].append(id)
+ visible_ids.clear()
+ for group in buckets.size():
+  var ids:Array=buckets[group]
+  var old:Array=previous[group]
+  var changed:bool=ids!=old
+  var mm:=batches[group]
+  var resize:=ids.size()>mm.instance_count
+  if resize:mm.instance_count=ceili(ids.size()/32.)*32
+  var box:=AABB()
+  for slot in ids.size():
+   var id:int=ids[slot]
+   if changed:
+    var bounds:AABB=lane_bounds[id]
+    box=bounds if slot==0 else box.merge(bounds)
+   var close:bool=group==0 or group==2 or group==3
+   var manual:=attracted.has(id) or falls.has(id) or (close and not stationary[id])
+   if manual:
+    if not visible_ids.has(id):visible_ids[id]=[]
+    visible_ids[id].append(Vector2i(group,slot))
+   elif resize or slot>=old.size() or old[slot]!=id or submitted_override.has(id):
+    mm.set_instance_transform(slot,base_pose[id]);mm.set_instance_custom_data(slot,close_data[id] if close else base_data[id])
+  if changed:
+   if not ids.is_empty():
+    # The same visible shopper may collapse below the floor between membership refreshes.
+    box.position.y-=2.6;box.size.y+=2.6;mm.custom_aabb=box
+   mm.visible_instance_count=ids.size()
+   previous[group]=ids
+ update_overrides()
+
+func update_overrides()->void:
+ submitted_override.clear()
+ for id:int in visible_ids:
+  var feet:=base_pose[id]
+  var dist_data:=base_data[id]
+  dist_data.a=1.
+  var local_data:=close_data[id]
   var phase:=walk_phase(id)
-  if role==1:
-   if phase.y==0.:role=0
-   yaw=walk_heading(id)
+  var pos:=position_of(id) if attracted.has(id) else homes[id]+tracks[id]*phase.x
   if falls.has(id):pos.y-=pow(falls[id]/.68,2.)*2.55
-  var freq:=((.86+float(id%9)*.035)/1.18) if role==1 else .18
-  var data:=Color(fposmod(float(id)*.371,1.),float(role),float(id%12),freq)
-  var feet:=Transform3D(Basis(Vector3.UP,yaw).scaled_local(Vector3.ONE*(.955+.007*(id%13))),pos)
-  var aabb:=AABB(pos-Vector3(.64,.2,.64),Vector3(1.28,2.35,1.28))
-  bounds[bi]=aabb if buckets[bi].is_empty() else (bounds[bi] as AABB).merge(aabb)
-  buckets[bi].append([feet,data])
-  if d<31.*31. and id%6 in [1,3]:
-   var bag:=2 if id%6==1 else 3
-   bounds[bag]=aabb if buckets[bag].is_empty() else (bounds[bag] as AABB).merge(aabb)
-   buckets[bag].append([feet,data])
- for i in batches.size():
-  var mm:=batches[i];var values:Array=buckets[i]
-  if values.size()>mm.instance_count:mm.instance_count=ceili(values.size()/32.)*32
-  mm.visible_instance_count=values.size()
-  if not values.is_empty():mm.custom_aabb=bounds[i]
-  for j in values.size():
-   mm.set_instance_transform(j,values[j][0]);mm.set_instance_custom_data(j,values[j][1])
+  feet.origin=pos
+  if not stationary[id]:
+   feet.basis=Basis(Vector3.UP,walk_heading(id)).scaled_local(Vector3.ONE*(.955+.007*(id%13)))
+   if phase.y==0.:
+    dist_data.g-=1.;local_data.g=0.;local_data.a=.18
+  for dst:Vector2i in visible_ids[id]:
+   batches[dst.x].set_instance_transform(dst.y,feet)
+   batches[dst.x].set_instance_custom_data(dst.y,dist_data if dst.x==1 or dst.x==4 else local_data)
+  if attracted.has(id) or falls.has(id):submitted_override[id]=true

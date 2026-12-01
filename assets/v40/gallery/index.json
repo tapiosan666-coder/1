@@ -1,0 +1,306 @@
+{
+ "authoring_sha256": {
+  "a_west_gallery_v35.gd": "a070b0cfb8e4b83a60e70db49604c9d93d4eb11108f98c6803a320285f049564",
+  "authoring/v40/performance/bake_galleries.gd": "748b3a8cf6e8be7c95f4a360e470672d633ee9296bea7f038073272956ecd677",
+  "b_gallery_v35.gd": "caeec5ecbae7ae20ea51327984d00f70274649e56790bebe5fb9fe984d643f54",
+  "c_courtyard_v34.gd": "8b4fa772cca1e336de93f699e2a14910dcdc698391c2b0601806836f2ad1b76e",
+  "c_promenade_v35.gd": "6595f3bb58cbc6deaf1768dabb3673ba0012f9c456894d881594235365320cf0",
+  "mall_art_v34.gd": "0fa8536ccbf4d7217d1b86c3863e876bd354551cf6996a5abc04dbc189d479be",
+  "north_garden_crossing_v36.gd": "ac1c9d01b6255a11df1fa0b31fdc52c7919fa27d7930fa715b91b57890583d68"
+ },
+ "drawables_and_collision_audit": {
+  "A_West": {
+   "after": 68,
+   "before": 68,
+   "equal": true
+  },
+  "B_Time": {
+   "after": 81,
+   "before": 81,
+   "equal": true
+  },
+  "C_Promenade": {
+   "after": 78,
+   "before": 78,
+   "equal": true
+  },
+  "Courtyard": {
+   "after": 24,
+   "before": 24,
+   "equal": true
+  },
+  "Rivora": {
+   "after": 14,
+   "before": 14,
+   "equal": true
+  },
+  "Suvel": {
+   "after": 12,
+   "before": 12,
+   "equal": true
+  },
+  "Terrune": {
+   "after": 14,
+   "before": 14,
+   "equal": true
+  }
+ },
+ "format": 2,
+ "groups": {
+  "A_West": [
+   {
+    "bytes": 1323,
+    "path": "res://assets/v40/gallery/A_West-000.scn",
+    "sha256": "ca8ce9644271084de9626a0ab5920e1e74e4d613a4e62bccc1b3faf024b2484a"
+   },
+   {
+    "bytes": 1011746,
+    "path": "res://assets/v40/gallery/A_West-001.scn",
+    "sha256": "9da0f7cf9e261915d17a1244c632efe7625466fb40ee70c3e75b76f67d8c9393"
+   },
+   {
+    "bytes": 66481,
+    "path": "res://assets/v40/gallery/A_West-002.scn",
+    "sha256": "11204795fdb6376476a6f2a686a434aa78217f3db714575cac91445c5d5a9abd"
+   },
+   {
+    "bytes": 1075915,
+    "path": "res://assets/v40/gallery/A_West-003.scn",
+    "sha256": "7c5b1b0c27de97280e0209c8458c632c4accd4651432d3a9f27848499bac800d"
+   },
+   {
+    "bytes": 1142,
+    "path": "res://assets/v40/gallery/A_West-004.scn",
+    "sha256": "0c2a2751584c82a56b37b1270f25741e10ee6f007f7e1ceaec46625595ffded3"
+   },
+   {
+    "bytes": 12099,
+    "path": "res://assets/v40/gallery/A_West-005.scn",
+    "sha256": "461d5cb83e539942cedbad4d9a6ad5ca807bce60970761d402a5ad0527ad2be1"
+   },
+   {
+    "bytes": 12974,
+    "path": "res://assets/v40/gallery/A_West-006.scn",
+    "sha256": "30bae440e59efd96c516a0f79158938cf587129aa691bdc07dfe6cdb2d7e3368"
+   },
+   {
+    "bytes": 11114,
+    "path": "res://assets/v40/gallery/A_West-007.scn",
+    "sha256": "c4490e70970c7c99fcfafe11d7c2ff4a30b7b0616a203cc7b3c489d9f6fd3e99"
+   },
+   {
+    "bytes": 12365,
+    "path": "res://assets/v40/gallery/A_West-008.scn",
+    "sha256": "4dee9b626e9c469bb77267e0a18c202e74a94dc0f4427bddf7c461de3afee040"
+   },
+   {
+    "bytes": 7877,
+    "path": "res://assets/v40/gallery/A_West-009.scn",
+    "sha256": "b8b804914d84bcfef1aec0d499df181a0d0ec4c5bd467d46b42c5531a56a1480"
+   }
+  ],
+  "B_Time": [
+   {
+    "bytes": 4056,
+    "path": "res://assets/v40/gallery/B_Time-000.scn",
+    "sha256": "b2607815808f7c2614bf9f987c36318827d9d45670e920a2f396f46e2e8dfb5d"
+   },
+   {
+    "bytes": 1026,
+    "path": "res://assets/v40/gallery/B_Time-001.scn",
+    "sha256": "e285f2104c7ef1204b0e1bb9ec3163556d7a76a37e17b2648189cccb27a2b49c"
+   },
+   {
+    "bytes": 2111,
+    "path": "res://assets/v40/gallery/B_Time-002.scn",
+    "sha256": "aa6da8bcda289564f4c3658ac6384f55e8e900cf07455fbba8d0953fc408bc44"
+   },
+   {
+    "bytes": 2200,
+    "path": "res://assets/v40/gallery/B_Time-003.scn",
+    "sha256": "00b0b2a9844f2fc0435ac84ab85c990076c2d9e30f9fc0d8402a90f1e0a7f197"
+   },
+   {
+    "bytes": 2248,
+    "path": "res://assets/v40/gallery/B_Time-004.scn",
+    "sha256": "28cefc1ab3ab452bde1d86b6df8c1a0901e3953d4838b15b5d1631f3d3a7887d"
+   },
+   {
+    "bytes": 2547,
+    "path": "res://assets/v40/gallery/B_Time-005.scn",
+    "sha256": "a1f00ef460e92e3eee88d1e093146d758923625c7af1eb47d19cf318d4b4b8b5"
+   },
+   {
+    "bytes": 2256,
+    "path": "res://assets/v40/gallery/B_Time-006.scn",
+    "sha256": "e078eb2d8879f43eb1a4f38c9b4329fe1fcfe4d241a690de60805771d3415745"
+   },
+   {
+    "bytes": 11054,
+    "path": "res://assets/v40/gallery/B_Time-007.scn",
+    "sha256": "a7e5fc4bda87101fd453197ee62191924076c3f650a84f20712d0da7fe5fd7a4"
+   },
+   {
+    "bytes": 104071,
+    "path": "res://assets/v40/gallery/B_Time-008.scn",
+    "sha256": "dfb07cffab1111ef24504680bf4ecd7c08a4560c51ee81244328d27a174dc4a5"
+   },
+   {
+    "bytes": 52143,
+    "path": "res://assets/v40/gallery/B_Time-009.scn",
+    "sha256": "3193e418f5bc254ce0e8ad6475eea9e43dd88c4afc64b49dad2c72bece8f3e23"
+   },
+   {
+    "bytes": 21413,
+    "path": "res://assets/v40/gallery/B_Time-010.scn",
+    "sha256": "2f8aa79f2fbd7dc7bb5499273f765d14a9fc8fc2af31e3c1056be011af5e50c0"
+   },
+   {
+    "bytes": 35927,
+    "path": "res://assets/v40/gallery/B_Time-011.scn",
+    "sha256": "6026b2a06fcbe61aa4d83f7cbb842f7b24853d3731c73b3fe64c677f46746c51"
+   }
+  ],
+  "C_Promenade": [
+   {
+    "bytes": 1086,
+    "path": "res://assets/v40/gallery/C_Promenade-000.scn",
+    "sha256": "7ef3f95dae1251e955a7817dffc09fc8f1bfe1717b4e453866ca443ada456388"
+   },
+   {
+    "bytes": 1126,
+    "path": "res://assets/v40/gallery/C_Promenade-001.scn",
+    "sha256": "7767d726df9eb6042bb393296925781c41c21eda77417232bc57055032499ed9"
+   },
+   {
+    "bytes": 736,
+    "path": "res://assets/v40/gallery/C_Promenade-002.scn",
+    "sha256": "a936e8327657733628b850e1364209b0a685464e8a20f7acf4d08e00d59ace68"
+   },
+   {
+    "bytes": 1075395,
+    "path": "res://assets/v40/gallery/C_Promenade-003.scn",
+    "sha256": "c31e221abbc1e70801d796ba4812ec955b850950a2d3a571b236c29ea052d7db"
+   },
+   {
+    "bytes": 216857,
+    "path": "res://assets/v40/gallery/C_Promenade-004.scn",
+    "sha256": "96a20422c7eca2382bea9611ec57915f2742d1a7c73b42ffb6c352139c98ef17"
+   },
+   {
+    "bytes": 6578,
+    "path": "res://assets/v40/gallery/C_Promenade-005.scn",
+    "sha256": "03197ef62eb5144909e2644bf700edd2c1e464c0ad334eb98c4199a7f1c80f76"
+   },
+   {
+    "bytes": 7355,
+    "path": "res://assets/v40/gallery/C_Promenade-006.scn",
+    "sha256": "1b9a9e7346bac5061e1dae3405f87c5a667fc443281867be55206947fa1de222"
+   },
+   {
+    "bytes": 6507,
+    "path": "res://assets/v40/gallery/C_Promenade-007.scn",
+    "sha256": "0eaf4e3b75e40eda365290d7f8c5b75e3ca88b2d3cf3f4ff707d8d15df379544"
+   },
+   {
+    "bytes": 20310,
+    "path": "res://assets/v40/gallery/C_Promenade-008.scn",
+    "sha256": "d13947dd485533b5b1ae4ba630ae9bce95d80a99e0b17b2ce5c779375b3c1d4d"
+   },
+   {
+    "bytes": 23108,
+    "path": "res://assets/v40/gallery/C_Promenade-009.scn",
+    "sha256": "a0ee256e87d780af09ab663591067aae977fd20f3ee690018295edbdd2b24887"
+   },
+   {
+    "bytes": 24699,
+    "path": "res://assets/v40/gallery/C_Promenade-010.scn",
+    "sha256": "969c7ad56db4d95b1441405a7dedf9ab83d51b3b104aa059e13497c8747c1b99"
+   }
+  ],
+  "Courtyard": [
+   {
+    "bytes": 1138818,
+    "path": "res://assets/v40/gallery/Courtyard-000.scn",
+    "sha256": "27b57a2fe227715989946be00c468a42e2ee0287cdc32100f30f34825ffb7167"
+   },
+   {
+    "bytes": 39430,
+    "path": "res://assets/v40/gallery/Courtyard-001.scn",
+    "sha256": "28bb0f25a07cae94f91da46580aa8d7486bc3ef8ae25715a579034285cad3247"
+   },
+   {
+    "bytes": 1346,
+    "path": "res://assets/v40/gallery/Courtyard-002.scn",
+    "sha256": "b05f145d4b38b9e83885796c14dd15f0781ad111fdc7464fcd55517806d9fbba"
+   }
+  ],
+  "Rivora": [
+   {
+    "bytes": 1051,
+    "path": "res://assets/v40/gallery/Rivora-000.scn",
+    "sha256": "64503c3d2ae7a56dc771a9ccc4822087370c366c0e15bdbf97a02be74561c970"
+   },
+   {
+    "bytes": 11738,
+    "path": "res://assets/v40/gallery/Rivora-001.scn",
+    "sha256": "842e48f6770880a5e38664f0ae7864df063341355a912ee3be32a493138b08ef"
+   }
+  ],
+  "Suvel": [
+   {
+    "bytes": 1043,
+    "path": "res://assets/v40/gallery/Suvel-000.scn",
+    "sha256": "24f891ddc4464ed7a92d35cdfb251e083efff051cc877e3eecf656f489c4c2b0"
+   },
+   {
+    "bytes": 9463,
+    "path": "res://assets/v40/gallery/Suvel-001.scn",
+    "sha256": "68f6b4ec5d0bb51755820cb817168bcb6a450f3886ec6bc5303cbbc7853b9a0f"
+   }
+  ],
+  "Terrune": [
+   {
+    "bytes": 1083,
+    "path": "res://assets/v40/gallery/Terrune-000.scn",
+    "sha256": "ba862d8ced9dc410772efd12d1ccba9c4465eaf66b02db47e1bdeb36e4173786"
+   },
+   {
+    "bytes": 6848,
+    "path": "res://assets/v40/gallery/Terrune-001.scn",
+    "sha256": "edd5d0d55290f64116c529bd9f5554686a1ea9fe2546399ec693635468565396"
+   }
+  ]
+ },
+ "inputs": {
+  "res://a_west_gallery_v35.gd": "a070b0cfb8e4b83a60e70db49604c9d93d4eb11108f98c6803a320285f049564",
+  "res://assets/NotoSansCJKjp-Regular.otf": "e834af85cb4ccbb12be002dc13538982eb81388344ea221fb4f28c2a19391adb",
+  "res://assets/shared/textures/389bfe665e88c830257f23e685ee4dd6e3cd62dc90fbf69d5528796e235173a9.webp": "30de200951b535a63c160df1b96f2c9dcc7701092cc989134b9c1fb06c89b493",
+  "res://assets/v10/materials/limestone-albedo.webp": "4e300a0ac5aa7bd8c7fa693aded3fd8643be557a01552a9a8addb8bcb9bf56ce",
+  "res://assets/v10/materials/paving-albedo.webp": "27d45879f6feda0eb1ef5934d172f4d37fb9e669c7c0f9483fcba4ae0ddb3f38",
+  "res://assets/v10/materials/plaster-albedo.webp": "374632e96cc9513b2b73a43a59d0fea78bee858fa1c5207f1c3552c4714e3c47",
+  "res://assets/v10/materials/terrazzo-albedo.webp": "bb2fa7f7a0f143748ac97c630920b27f7a24366b242fdaad67479c8e5a20d890",
+  "res://assets/v10/wood-walnut.png": "389bfe665e88c830257f23e685ee4dd6e3cd62dc90fbf69d5528796e235173a9",
+  "res://assets/v17/models/atrium_ficus_dense.glb": "22f6ee887f9a00e6d6af6352b0f28780cc04cd8cdce75717b996d60b78e20cfd",
+  "res://assets/v17/models/botanical_shrub_2.glb": "f47d816c570e95a02d55b5a1943f75d587e071b24350c381296e941a56c36e0f",
+  "res://assets/v17/signs/brands-1.png": "b7a0b6a68ed819db718d25a714e0c326c16c9516314b2bc79b6db71fc78a0b99",
+  "res://assets/v30/world/materials/m433.res": "c39a49e03de69a340019660d8215c1f84fe93db39819572732bf8c6c4074bbdc",
+  "res://assets/v30/world/meshes/1e17fb7b850fac4cb78cd00196eaeb4051bb238f33f916c76cd604078743daf0.res": "9978348eb4ac8fe6c7df62ad6fa233797a5384c7a811a25bac699201268041a0",
+  "res://assets/v34/c/north_court.glb": "3e63d11ce4be4a4eecaa3cd40f333f4e3994131c3ab2c27d32fd4788348f5f51",
+  "res://assets/v35/a_west/orienne_covers.webp": "2284b2189d5d6c4d765d8e86167776069f3fdeb1dc09d96fc6814f0fc22d4ba7",
+  "res://assets/v35/a_west/orienne_season.webp": "cea14056c313a1a30fa569fcbd04733200605cbe5cd5ea330360cd10227f47eb",
+  "res://assets/v35/b_gallery/fernell-menu.png": "62b2729a2c5767c11b797046708fb37e79d110a92d97e7c2cd2d0bff9c254f8b",
+  "res://assets/v35/b_gallery/fernell-poster.png": "3807aa583e1590eeb26b855b411048d516a79c1ea67a143981b6055f77fdd17b",
+  "res://assets/v35/b_gallery/ovelis-materials.png": "2471a19342a819ef5afcb5ae27cac65a6303b609ae87a758de6a292957c568e2",
+  "res://assets/v8/brick.png": "191bf2690a881cd72522220291af6218afe94058395e57b74c655d852fe7416a",
+  "res://assets/v8/oak-normal.webp": "dbaad5517915d39e83f0e04457bb37da029a3f65b763b4c555f093660b8035aa",
+  "res://assets/v8/oak.webp": "039c8f2bb9b4bdd995e4675b6ea5d98ca50a96d2e1c0e9d330e436ef92e2e629",
+  "res://assets/v8/travertine.png": "427342c08effcde6f4325b47e8cd0dfeeeca55087b4f9a103bfcb1f07e716b55",
+  "res://authoring/v40/performance/bake_galleries.gd": "748b3a8cf6e8be7c95f4a360e470672d633ee9296bea7f038073272956ecd677",
+  "res://b_gallery_v35.gd": "caeec5ecbae7ae20ea51327984d00f70274649e56790bebe5fb9fe984d643f54",
+  "res://c_courtyard_v34.gd": "8b4fa772cca1e336de93f699e2a14910dcdc698391c2b0601806836f2ad1b76e",
+  "res://c_promenade_v35.gd": "6595f3bb58cbc6deaf1768dabb3673ba0012f9c456894d881594235365320cf0",
+  "res://mall_art_v34.gd": "0fa8536ccbf4d7217d1b86c3863e876bd354551cf6996a5abc04dbc189d479be",
+  "res://north_garden_crossing_v36.gd": "ac1c9d01b6255a11df1fa0b31fdc52c7919fa27d7930fa715b91b57890583d68"
+ }
+}

@@ -1,15 +1,17 @@
 extends "res://shopper_actor_v18.gd"
 const Wardrobe = preload("res://shopper_wardrobe_v39.gd")
 static var costume_materials:Dictionary={}
-static var street_scene:PackedScene
-static var bag_scene:PackedScene
+const DistantVisual = preload("res://shopper_lod_v40.gd")
+var proxy:MeshInstance3D
+var proxy_pivot:Node3D
 static func tinted(source:Material,color:Color) -> Material:
- var key:=[source,color]
- if not costume_materials.has(key):
-  var mat:Material=source.duplicate()
-  mat.albedo_color=color
-  costume_materials[key]=mat
- return costume_materials[key]
+ var key:=str(source.resource_path)+"|"+source.resource_name+"|"+color.to_html()
+ var cached:Material=costume_materials[key].get_ref() if costume_materials.has(key) else null
+ if cached==null:
+  cached=source.duplicate()
+  cached.albedo_color=color
+  costume_materials[key]=weakref(cached)
+ return cached
 
 var female:Node3D
 var studio_visual:Node3D
@@ -33,50 +35,132 @@ var mode_force:String=""
 var seat_phase:float=6.6
 var browse_phase:float=3.0
 func setup(g,d:Dictionary)->void:
+ setup_streamed(g,d,false)
+func setup_streamed(g,d:Dictionary, use_proxy:bool)->void:
  var index:int=int(d.get("style",0))
  add_to_group("mall_shopper")
  studio_cut=Wardrobe.studio_cut(str(d.id))
  game=g;record=d.duplicate(true);name=str(d.id);collision_layer=4;collision_mask=5;floor_snap_length=.30;floor_constant_speed=true;safe_margin=.015
- if bool(d.get("female_reference",false)):
-  record.stride_m=.66;female=load("res://female_visual_v20.gd").new();add_child(female);visual=female;rig=female.rig
- elif not studio_cut.is_empty():
-  studio_visual=load("res://female_visual_v19.gd").new("res://assets/v39/people/shopper-"+studio_cut+".glb")
-  visual=studio_visual;add_child(visual);rig=studio_visual.rig
-  gestures=preload("res://shopper_gestures_v39.gd").new();rig.add_child(gestures);gestures.phase=float(d.get("phase",0.))
-  studio_face=preload("res://shopper_face_v39.gd").apply(studio_visual.model,studio_cut)
-  visual.scale=Vector3.ONE*lerpf(.967,1.045,clampf((float(d.get("scale",.94))-.91)/.09,0.,1.))
- else:
-  if street_scene==null:street_scene=load("res://assets/v19/character/shopper-motion.scn")
-  visual=street_scene.instantiate();add_child(visual);rig=visual.get_node("Skeleton3D");visual.scale=Vector3.ONE*float(d.get("scale",.95))
-  var palette:Array=[Color("364c59"),Color("8b6b52"),Color("6b755d"),Color("b4aaa0"),Color("5b4c60"),Color("9b6857")];var parts:Array=[];collect(visual,parts)
-  for part:MeshInstance3D in parts:
-   if part.name=="head":part.mesh=preload("res://assets/v37/npc-head.res")
-   if part.name=="ContinuousClothing":
-    part.mesh=Wardrobe.street_clothes(str(d.id))
-    part.custom_aabb=AABB(Vector3(-.7,-.25,-.95),Vector3(1.4,2.5,1.9));part.visibility_range_end=75
-   elif "hair"in str(part.name):
-    part.mesh=Wardrobe.street_groom(str(d.id))
-    part.scale=Vector3.ONE;part.visibility_range_end=55
-   else:
-    if str(part.name).begins_with("eye_"):street_eyes.append(part)
-    if "head"in str(part.name)or"hand"in str(part.name):
-     for surface in part.mesh.get_surface_count():
-      var skin=part.mesh.surface_get_material(surface)
-      if skin is StandardMaterial3D and "skin" in skin.resource_name.to_lower():
-       part.set_surface_override_material(surface,tinted(skin,[Color("d3a586"),Color("b8876d"),Color("dcb3a0")][index%3]))
-    part.visibility_range_end=22 if "eye"in str(part.name)or"hand"in str(part.name)else 65
-  if index%2==1:
-   if bag_scene==null:bag_scene=load("res://assets/v18/models/crossbody_bag.glb")
-   var carried=BoneAttachment3D.new();carried.bone_name="Pelvis";rig.add_child(carried);var bag=bag_scene.instantiate();carried.add_child(bag)
+ if use_proxy:
+  proxy_pivot=Node3D.new();add_child(proxy_pivot);visual=proxy_pivot
+  proxy=DistantVisual.new();proxy_pivot.add_child(proxy);proxy.setup(str(d.id))
+  proxy_pivot.scale=Vector3.ONE*DistantVisual.detail_scale(str(d.id))
+  if bool(d.get("female_reference",false)):record.stride_m=.66
+ else:install_detail()
  shape_node=CollisionShape3D.new();var capsule=CapsuleShape3D.new();capsule.radius=.34 if index%2==1 else .29;capsule.height=1.5 if d.role=="seated"else 1.8;shape_node.shape=capsule;shape_node.position.y=capsule.height/2;add_child(shape_node)
  position=Vector3(d.p[0],d.p[1]+.025,d.p[2]);rotation.y=float(d.get("yaw",0));last_position=position;minimum_y=position.y
  # Only the designated seat is an allowed self-contact; other architecture stays collidable.
  if d.get("seat_body")!=null:
-  var seat=game.find_child(str(d.seat_body).validate_node_name(),true,false)if game!=null else null
+  var seat:PhysicsBody3D
+  if game!=null and game.shoppers_v18!=null and game.shoppers_v18.has_method("seat_for"):seat=game.shoppers_v18.seat_for(str(d.seat_body))
+  elif game!=null:seat=game.find_child(str(d.seat_body).validate_node_name(),true,false) as PhysicsBody3D
   if seat is PhysicsBody3D:add_collision_exception_with(seat)
 
  if bool(record.get("seat_cycle",false)):position=vec(record.stand_point)+Vector3.UP*.025
  seat_phase=6.6+float(record.get("activity_offset",0));maximum_y=position.y;last_position=position;update_activity();pose(0.,false)
+var mounting:Node3D
+var mounting_parts:Array=[]
+var mounting_eyes:Array[MeshInstance3D]=[]
+var mounting_stage:=0
+
+func install_detail()->void:
+ # Authoring, close comparison and direct construction use the same path as the streamed actor.
+ while not advance_detail(9223372036854775807):pass
+
+func advance_detail(deadline:int)->bool:
+ if rig!=null:return true
+ if Time.get_ticks_usec()>=deadline:return false
+ if mounting_stage==0:
+  if record.get("female_reference",false):
+   record.stride_m=.66
+   mounting=load("res://female_visual_v20.gd").new()
+  elif not studio_cut.is_empty():
+   mounting=load("res://female_visual_v19.gd").new("res://assets/v39/people/shopper-"+studio_cut+".glb")
+   mounting.scale=Vector3.ONE*lerpf(.967,1.045,clampf((float(record.get("scale",.94))-.91)/.09,0.,1.))
+  else:
+   var scene:=load("res://assets/v19/character/shopper-motion.scn") as PackedScene
+   mounting=scene.instantiate()
+   mounting.scale=Vector3.ONE*float(record.get("scale",.95))
+   collect(mounting,mounting_parts)
+  mounting_stage=1
+  return false
+ if mounting_stage==1:
+  if not studio_cut.is_empty() and not record.get("female_reference",false):
+   studio_face=preload("res://shopper_face_v39.gd").apply(mounting.model,studio_cut)
+   gestures=preload("res://shopper_gestures_v39.gd").new()
+   mounting.rig.add_child(gestures)
+   gestures.phase=float(record.get("phase",0.))
+  elif not record.get("female_reference",false):
+   while not mounting_parts.is_empty() and Time.get_ticks_usec()<deadline:
+    finish_piece(mounting_parts.pop_back())
+   if not mounting_parts.is_empty():return false
+   if int(record.style)%2==1:
+    var scene:=load("res://assets/v18/models/crossbody_bag.glb") as PackedScene
+    var carried:=BoneAttachment3D.new()
+    carried.bone_name="Pelvis"
+    mounting.get_node("Skeleton3D").add_child(carried)
+    carried.add_child(scene.instantiate())
+  mounting_stage=2
+  return false
+ # Original character is attached only after its geometry/materials are configured off-tree.
+ visual=mounting
+ add_child(visual)
+ mounting=null;mounting_stage=0
+ if record.get("female_reference",false):
+  female=visual;rig=female.rig
+ elif not studio_cut.is_empty():
+  studio_visual=visual;rig=studio_visual.rig
+ else:
+  rig=visual.get_node("Skeleton3D")
+  street_eyes.assign(mounting_eyes);mounting_eyes.clear()
+ if proxy_pivot:
+  proxy_pivot.hide()
+  pose(clock,speed_current>.08)
+ return true
+
+func finish_piece(part:MeshInstance3D)->void:
+ var label:=str(part.name)
+ if label=="ContinuousClothing":
+  part.mesh=Wardrobe.street_clothes(str(record.id))
+  part.custom_aabb=AABB(Vector3(-.7,-.25,-.95),Vector3(1.4,2.5,1.9));part.visibility_range_end=75
+ elif "hair" in label:
+  part.mesh=Wardrobe.street_groom(str(record.id));part.scale=Vector3.ONE;part.visibility_range_end=55
+ else:
+  if label=="head":part.mesh=load("res://assets/v37/npc-head.res")
+  if label.begins_with("eye_"):mounting_eyes.append(part)
+  if "head" in label or "hand" in label:
+   for surface in part.mesh.get_surface_count():
+    var skin:=part.mesh.surface_get_material(surface) as StandardMaterial3D
+    if skin!=null and "skin" in skin.resource_name.to_lower():
+     part.set_surface_override_material(surface,tinted(skin,[Color("d3a586"),Color("b8876d"),Color("dcb3a0")][int(record.style)%3]))
+  part.visibility_range_end=22 if "eye" in label or "hand" in label else 65
+
+func abandon_mount()->void:
+ if mounting==null:return
+ mounting.free();mounting=null;mounting_stage=0;mounting_parts.clear();mounting_eyes.clear()
+ gestures=null;studio_face=null
+
+func _exit_tree()->void:abandon_mount()
+
+func discard_detail()->void:
+ abandon_mount()
+ if proxy_pivot==null or rig==null:return
+ var previous:=visual
+ rig=null;female=null;studio_visual=null;gestures=null;studio_face=null;street_eyes.clear()
+ visual=proxy_pivot;proxy_pivot.show();previous.hide()
+ if game!=null and game.shoppers_v18!=null and game.shoppers_v18.has_method("performance_snapshot"):
+  game.shoppers_v18.retired_actors.append(previous)
+ else:previous.queue_free()
+ pose(clock,speed_current>.08)
+static func source_paths(record:Dictionary)->PackedStringArray:
+ var id:=str(record.id)
+ if bool(record.get("female_reference",false)):return PackedStringArray(["res://assets/v20/character/FY-F-01.glb","res://assets/v40/people/finish-reference.res"])
+ var cut:=Wardrobe.studio_cut(id)
+ if not cut.is_empty():return PackedStringArray(["res://assets/v39/people/shopper-"+cut+".glb","res://assets/v40/people/finish-"+cut+".res"])
+ var paths:=PackedStringArray(["res://assets/v19/character/shopper-motion.scn","res://assets/v37/npc-head.res",Wardrobe.street_clothes_path(id),Wardrobe.street_groom_path(id)])
+ if int(record.style)%2==1:paths.append("res://assets/v18/models/crossbody_bag.glb")
+ return paths
+func resource_paths()->PackedStringArray:return source_paths(record)
 func vec(a:Array)->Vector3:return Vector3(a[0],a[1],a[2])
 func update_activity()->Dictionary:
  var target:Variant=null;var facing:float=float(record.get("yaw",0));var clip:String="Idle";var phase:float=0.
@@ -91,9 +175,8 @@ func update_activity()->Dictionary:
   elif t<23.:activity="leave_seat";target=home;clip="Walk";phase=t-19.9
   else:activity="waiting";phase=t-23.
   if activity=="approach_seat":facing=atan2(-(stand.x-position.x),-(stand.z-position.z))
-  if activity in["seated","sit_down","stand_up"]:
-   shape_node.shape.height=1.5;shape_node.position.y=.75
-  else:shape_node.shape.height=1.8;shape_node.position.y=.9
+  if female==null and studio_visual==null and not record.get("female_reference",false) and studio_cut.is_empty():
+   set_capsule_pose(1.5 if activity in ["seated","sit_down","stand_up"] else 1.8,0.)
  elif record.role=="seated":activity="seated_static";clip="SitIdle";phase=clock
  elif record.role=="browsing"and bool(record.get("browse_cycle",false)):
   var t:float=browse_phase
@@ -192,13 +275,24 @@ func attention_target(t:float) -> float:
  var gate:=sin(t*.64+float(record.phase)*2.7)
  return clampf(atan2(-visitor.x,-visitor.z),-.48,.48)*smoothstep(.12,.74,gate)*(1.-smoothstep(2.6,4.4,distance))
 
+func set_capsule_pose(height:float, forward_offset:float)->void:
+ if shape_node==null:return
+ var capsule:=shape_node.shape as CapsuleShape3D
+ var point:=Vector3(0,height*.5,forward_offset)
+ if not is_equal_approx(capsule.height,height):capsule.height=height
+ if not shape_node.position.is_equal_approx(point):shape_node.position=point
 func pose(t:float,moving:bool)->void:
  # super.setup dispatches here before the v19 mesh/rig replacement; stay safe.
- if record.is_empty()or visual==null or rig==null:return
+ if record.is_empty() or visual==null:return
  var b=update_activity();var sitting:bool=activity in["seated","seated_static"];var weight:float=1. if sitting else smoothstep(0.,1.35,activity_time)if activity=="sit_down"else 1.-smoothstep(0.,1.35,activity_time)if activity=="stand_up"else 0.;seated_weight=weight
+ if rig==null and proxy!=null:
+  if bool(record.get("female_reference",false)) or not studio_cut.is_empty():set_capsule_pose(lerpf(1.65,1.32,weight),.42*weight)
+  elif bool(record.get("seat_cycle",false)):proxy_pivot.position.z=.42*weight
+  proxy.sample("Idle" if b.clip=="Walk" and not moving and speed_current<.08 else b.clip,activity_time,gait_phase,activity=="conversation")
+  return
+ if rig==null:return
  if female!=null or studio_visual!=null:
-  if shape_node!=null:
-   var capsule:CapsuleShape3D=shape_node.shape;capsule.height=lerpf(1.65,1.32,weight);shape_node.position=Vector3(0,capsule.height/2.,.42*weight)
+  set_capsule_pose(lerpf(1.65,1.32,weight),.42*weight)
   var clip:String=b.clip
   if clip=="Walk"and not moving and speed_current<.08:clip="Idle"
   var performer:Node3D=female if female!=null else studio_visual

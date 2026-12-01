@@ -106,9 +106,10 @@ func status(r:Dictionary)->String:
   direction="↑ " if float(d.stops[int(r.target)].y)>float(d.stops[int(r.current)].y) else "↓ "
  return direction+str(d.stops[nearest].label)
 
-func update(p:Vector3)->void:
+func update(p:Vector3,deadline:int=0)->void:
  if not enabled or not is_instance_valid(game.elevators):return
  for r:Dictionary in game.elevators.records:
+  if deadline>0 and Time.get_ticks_usec()>=deadline:return
   var d:Dictionary=r.data
   var id:String=d.id
   if not families.has(id):continue
@@ -123,6 +124,7 @@ func update(p:Vector3)->void:
   if not cars.has(id):outfit_cabin(r,style)
   var value:=status(r)
   for k in d.stops.size():
+   if deadline>0 and Time.get_ticks_usec()>=deadline:return
    var height:float=d.stops[k].y
    if absf(height-p.y)>7.5:continue
    var key:=id+"/"+str(k)

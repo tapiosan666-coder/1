@@ -33,6 +33,9 @@ func setup(owner_game,identity) -> void:
  name="FieldKit"
  game=owner_game
  hunt=identity
+ var warmup:=preload("res://field_warmup_v40.gd").new()
+ warmup.name="FieldPreparation"
+ add_child(warmup)
  stops=game.read_json("res://source/v39field/dispatch.json")
  audio=Sfx.new()
  add_child(audio)

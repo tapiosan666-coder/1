@@ -27,7 +27,7 @@ var culled_updates:int=0
 var visible_updates:int=0
 var next_far_update:float=0.0
 func v3(a:Array)->Vector3:return Vector3(a[0],a[1],a[2])
-func setup(manifest: Dictionary, mats: Dictionary) -> void:
+func setup(manifest: Dictionary, mats: Dictionary, prebuilt:Resource=null) -> void:
  material_set = mats
  definitions = manifest.escalators
  label_font = load("res://assets/NotoSansCJKjp-Regular.otf")
@@ -39,7 +39,11 @@ func setup(manifest: Dictionary, mats: Dictionary) -> void:
  sign_panel_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
  laminated_glass = ES_MESH.material(Color(.66,.83,.81,.31), .015, .15)
  laminated_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
- shared_tread = ES_MESH.tread(traction_material, mats.yellow)
+ if prebuilt!=null:
+  shared_tread=prebuilt.get_meta("tread")
+  shared_machines=prebuilt.get_meta("machines")
+  exit_symbol=prebuilt.get_meta("exit_symbol")
+ else:shared_tread=ES_MESH.tread(traction_material,mats.yellow)
  var camera := get_viewport().get_camera_3d()
  ensure_near(camera.global_position if camera != null else Vector3.ZERO)
 
@@ -246,7 +250,10 @@ func mount_direction_panel(assembly: Node3D, bank: Dictionary, side: float) -> v
  holder.add_child(caption)
  directional_panels.append({"id": bank.id, "end": "upper" if upper else "lower", "entry": entering, "panel": caption.text, "floor_relative_y_m": marker_height, "distance_label": false})
 
-func ensure_near(point: Vector3) -> void:
+func ensure_near(point:Vector3)->void:
+ ensure_near_budgeted(point,0)
+
+func ensure_near_budgeted(point:Vector3,deadline:int)->bool:
  for data: Dictionary in definitions:
   if bank_ids.has(data.id):
    continue
@@ -254,6 +261,8 @@ func ensure_near(point: Vector3) -> void:
   if Vector2(centre.x - point.x, centre.z - point.z).length_squared() > 150. * 150. or absf(centre.y - point.y) > 17.:
    continue
   create_bank(data)
+  if deadline>0 and Time.get_ticks_usec()>=deadline:return false
+ return true
 
 func _physics_process(dt: float) -> void:
  if not paused:

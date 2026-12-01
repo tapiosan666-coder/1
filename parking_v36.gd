@@ -9,6 +9,8 @@ const VEHICLES := {
  "B1":{151:"compact",165:"estate",170:"cross",181:"compact",187:"estate"},
  "RF":{28:"estate",33:"compact",42:"cross",54:"estate",67:"compact"}
 }
+var decks:=preload("res://baked_sites_v40.gd").new()
+var game_root:Node3D
 var player: Node3D
 var sites: Array
 var support: Dictionary
@@ -19,6 +21,7 @@ var number_material: StandardMaterial3D
 var elapsed := 0.0
 
 func setup(game: Node3D)->void:
+ game_root=game
  name="V36_ParkingBays"
  player=game.player
  sites=game.read_json(CATALOG)
@@ -33,18 +36,24 @@ func setup(game: Node3D)->void:
  number_material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
  number_material.alpha_scissor_threshold=.37
  number_material.roughness=.85
- update_near()
 
 func _process(delta:float)->void:
- elapsed+=delta
- if elapsed>.35:
-  elapsed=0.
-  update_near()
+ var stream:Node=game_root.get_node_or_null("V30_Runtime")
+ if stream!=null and stream.is_traveling():return
+ if preload("res://stream_budget_v40.gd").submit(game_root,&"parking",_walk_step,delta):return
+ _walk_step(delta,Time.get_ticks_usec()+1600)
 
-func update_near()->void:
+func _walk_step(delta:float,deadline:int)->void:
+ elapsed+=delta
+ if elapsed<.35 or Time.get_ticks_usec()>=deadline:return
+ elapsed=0.
+ update_near(deadline)
+
+func update_near(deadline:int=0)->void:
  if not is_instance_valid(player):return
  var p:=player.position
  for row:Dictionary in sites:
+  if deadline>0 and Time.get_ticks_usec()>=deadline:return
   var centre:=Vector2(row.centre[0],row.centre[1])
   var distance:=centre.distance_to(Vector2(p.x,p.z))
   if current.has(row.floor):
@@ -54,7 +63,12 @@ func update_near()->void:
     remove_child(old)
     old.queue_free()
   elif distance<125. and absf(p.y-float(row.y))<6.0:
-   var deck:=build_deck(row)
+   if deadline>0 and not decks.prepare("parking-"+str(row.floor),deadline):
+    elapsed=.35
+    continue
+   var deck:=decks.claim("parking-"+str(row.floor))
+   if deck==null and decks.loading("parking-"+str(row.floor)):continue
+   if deck==null:deck=build_deck(row)
    add_child(deck)
    current[row.floor]=deck
 
@@ -182,3 +196,14 @@ func add_box(st:SurfaceTool,at:Vector3,size:Vector3)->void:
  var shape:=BoxMesh.new()
  shape.size=size
  st.append_from(shape,0,Transform3D(Basis.IDENTITY,at))
+
+func prepare_arrival(point:Vector3,deadline_usec:int)->bool:
+ var ready:=true
+ decks.begin(point)
+ for row:Dictionary in sites:
+  if current.has(row.floor) or absf(float(row.y)-point.y)>=6.:continue
+  var distance:=Vector2(row.centre[0]-point.x,row.centre[1]-point.z).length_squared()
+  if distance<125.*125. and not decks.prepare("parking-"+str(row.floor),deadline_usec):ready=false
+ return ready
+
+func _exit_tree()->void:decks.clear()

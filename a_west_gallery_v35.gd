@@ -20,7 +20,10 @@ var batches: Dictionary
 var solids: Dictionary
 var refresh_time: float
 
+var tiles_v40: Node
+
 func setup(game: Node3D) -> void:
+	tiles_v40 = game.get_node_or_null("V34_Mall_Art/GalleryTiles")
 	name = "V35_A_West_Gallery"
 	player = game.get("player")
 	runtime = game.get_node_or_null("V30_Runtime")
@@ -33,7 +36,13 @@ func _process(delta: float) -> void:
 		refresh_time = 0.
 		update_near()
 
+func prepare_arrival(point:Vector3, deadline_usec:int)->bool:
+	return tiles_v40==null or tiles_v40.prepare(point,deadline_usec,["A_West"])
+
 func update_near() -> void:
+	if tiles_v40!=null:
+		retire_bookshop_sign()
+		return
 	if not is_instance_valid(player):
 		return
 	var point := player.global_position

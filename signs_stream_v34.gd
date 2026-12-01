@@ -14,7 +14,10 @@ func setup(g) -> void:
   visual_specs[sign.id] = {"position": position_xz, "definition": sign}
  ensure_near(game.player.position)
 
-func ensure_near(point: Vector3) -> void:
+func ensure_near(point:Vector3)->void:
+ ensure_near_budgeted(point,0)
+
+func ensure_near_budgeted(point:Vector3,deadline:int)->bool:
  for id in visual_specs:
   if active_mounts.has(id):
    continue
@@ -22,6 +25,8 @@ func ensure_near(point: Vector3) -> void:
   if point.distance_squared_to(visual.position) > LOAD_RADIUS_M * LOAD_RADIUS_M:
    continue
   active_mounts[id] = build_board(visual.definition)
+  if deadline>0 and Time.get_ticks_usec()>=deadline:return false
+ return true
 
 func retire_far(point: Vector3) -> void:
  for id in active_mounts.keys():

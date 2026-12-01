@@ -6,6 +6,8 @@ const CELL := 32.0
 const ENTRY_RADIUS := 54.0
 const RETIRE_RADIUS := 70.0
 
+var prefabs:=preload("res://baked_sites_v40.gd").new()
+var game_root:Node3D
 var player: Node3D
 var by_cell: Dictionary = {}
 var resident: Dictionary = {}
@@ -19,6 +21,7 @@ var last_query := Vector3.INF
 var studied_stores := 0
 
 func setup(game: Node3D) -> void:
+	game_root=game
 	name = "V36_Store_Studios"
 	player = game.get("player")
 	var records: Array = game.read_json(TABLE)
@@ -175,14 +178,20 @@ func install_threshold(bay: Dictionary) -> void:
 	add_child(node)
 	resident[bay.id] = node
 
-func _process(delta: float) -> void:
-	elapsed += delta
-	if elapsed < .24:
-		return
-	elapsed = 0.0
-	update_near()
+func _process(delta:float)->void:
+	var stream:Node=game_root.get_node_or_null("V30_Runtime")
+	if stream!=null and stream.is_traveling():return
+	if preload("res://stream_budget_v40.gd").submit(game_root,&"store_studios",_walk_step,delta):return
+	_walk_step(delta,Time.get_ticks_usec()+1600)
 
-func update_near() -> void:
+func _walk_step(delta:float,deadline:int)->void:
+	elapsed+=delta
+	if elapsed<.24 or Time.get_ticks_usec()>=deadline:return
+	elapsed=0.
+	update_near(deadline)
+	if last_query==Vector3.INF:elapsed=.24
+
+func update_near(deadline:int=0) -> void:
 	if not is_instance_valid(player):
 		return
 	var point := player.global_position
@@ -191,6 +200,9 @@ func update_near() -> void:
 	last_query = point
 	var here := Vector2(point.x,point.z)
 	for id: String in resident.keys():
+		if deadline>0 and Time.get_ticks_usec()>=deadline:
+			last_query=Vector3.INF
+			return
 		var local: Node3D = resident[id]
 		if absf(local.position.y-point.y) > 6.5 or here.distance_squared_to(Vector2(local.position.x,local.position.z)) > RETIRE_RADIUS*RETIRE_RADIUS:
 			resident.erase(id)
@@ -203,9 +215,41 @@ func update_near() -> void:
 					continue
 				var p: Vector3 = bay.p
 				if absf(p.y-point.y) < 4.8 and here.distance_squared_to(Vector2(p.x,p.z)) < ENTRY_RADIUS*ENTRY_RADIUS:
+					if deadline>0 and not prefabs.prepare(prefab_id(bay.id),deadline):
+						last_query=Vector3.INF
+						continue
 					install(bay)
 
-func install(bay: Dictionary) -> void:
+func prefab_id(id:String)->String:
+	return "studios/"+id.replace("/","_")
+
+func install(bay:Dictionary)->void:
+	var node:=prefabs.claim(prefab_id(bay.id))
+	if node==null and prefabs.loading(prefab_id(bay.id)):
+		last_query=Vector3.INF
+		return
+	if node==null:
+		make_original(bay)
+		return
+	add_child(node)
+	resident[bay.id]=node
+
+func prepare_arrival(point:Vector3,deadline_usec:int)->bool:
+	var ready:=true
+	prefabs.begin(point)
+	var at:=Vector2(point.x,point.z)
+	for x in range(floori((point.x-ENTRY_RADIUS)/CELL),floori((point.x+ENTRY_RADIUS)/CELL)+1):
+		for z in range(floori((point.z-ENTRY_RADIUS)/CELL),floori((point.z+ENTRY_RADIUS)/CELL)+1):
+			for bay:Dictionary in by_cell.get(Vector2i(x,z),[]):
+				if resident.has(bay.id):continue
+				var p:Vector3=bay.p
+				if absf(p.y-point.y)<4.8 and at.distance_squared_to(Vector2(p.x,p.z))<ENTRY_RADIUS*ENTRY_RADIUS:
+					if not prefabs.prepare(prefab_id(bay.id),deadline_usec):ready=false
+	return ready
+
+func _exit_tree()->void:prefabs.clear()
+
+func make_original(bay: Dictionary) -> void:
 	if bay.role=="dining_room":
 		install_room(bay)
 		return
