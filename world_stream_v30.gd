@@ -148,7 +148,23 @@ func install(d:Dictionary,scene:PackedScene)->void:
   if game.has_node("V31_Sales"):game.get_node("V31_Sales").clean_old_bookstock(n)
   if game.has_node("V32_Architecture"):game.get_node("V32_Architecture").apply_chunk(n) 
  if prepared and game.has_node("V32_Architecture"):game.get_node("V32_Architecture").apply_chunk(n)
+ if d.tier=="interior":apply_stock_ranges(n)
  stats.loads+=1;stats.max_resident_zones=maxi(stats.max_resident_zones,active.size())
+# Tiny goods resolve to only a few pixels at mall distances. Keep full-size
+# racks, brands, shells and all collision live; only trim the distant stock.
+func apply_stock_ranges(chunk:Node) -> void:
+ for node in chunk.get_children():
+  if not node is MultiMeshInstance3D:continue
+  var batch:MultiMesh=node.multimesh
+  if batch==null or batch.mesh==null or batch.instance_count==0:continue
+  var extent:float=batch.mesh.get_aabb().size.length()
+  if extent>.90:continue
+  var group_radius:float=batch.get_aabb().size.length()*.5
+  var end:float=maxf(22.,extent*55.)+group_radius
+  if node.visibility_range_end==0. or node.visibility_range_end>end:
+   node.visibility_range_end=end
+   node.visibility_range_end_margin=4.
+
 func install_sync(d: Dictionary) -> bool:
  if active.has(d.id):
   return true
@@ -276,22 +292,28 @@ func install_initial(point: Vector3) -> bool:
  var last_yield := begin
  stats.initial_install_max_ms = 0.0
  stats.initial_install_budget_ms = 8.0
- stats.initial_loader = "Serial prepared startup cells; all required geometry and collision are installed before first view."
- DisplayServer.window_set_title("FIND YOURSELF v36 読込 0 / %d" % needed.size())
+ stats.initial_loader = "Prepared cells with bounded parallel read-ahead; all required cells are attached before first view."
+ DisplayServer.window_set_title("FIND YOURSELF v37 読込 0 / %d" % needed.size())
  var old_cap := Engine.max_fps
  Engine.max_fps = 0
  measure_initial_load = OS.get_cmdline_user_args().has("--startup-profile")
+ var read_cursor:=0
  for d: Dictionary in needed:
+  if native_streaming:
+   while pending.size()<3 and read_cursor<needed.size():
+    var next:Dictionary=needed[read_cursor]
+    read_cursor+=1
+    if not active.has(next.id) and not pending.has(next.id):begin_request(next)
   var start := Time.get_ticks_usec()
   if not install_sync(d):
    Engine.max_fps = old_cap
    push_error("マップデータを読み込めません。完全なZIPを新しいフォルダへ展開してください。")
-   game.results = {"version": "v36", "startup_failed": true, "zone": d.id}
+   game.results = {"version": "v37", "startup_failed": true, "zone": d.id}
    return false
   stats.initial_install_max_ms = maxf(stats.initial_install_max_ms, (Time.get_ticks_usec()-start)/1000.)
   completed += 1
   if Time.get_ticks_usec() - last_yield >= 8000:
-   DisplayServer.window_set_title("FIND YOURSELF v36 読込 %d / %d" % [completed, needed.size()])
+   DisplayServer.window_set_title("FIND YOURSELF v37 読込 %d / %d" % [completed, needed.size()])
    await get_tree().process_frame
    last_yield = Time.get_ticks_usec()
  Engine.max_fps = old_cap
@@ -669,12 +691,12 @@ func boot(g)->void:
  profile_mark("exterior_and_UI")
  await get_tree().physics_frame;await get_tree().physics_frame
  g.player.set_physics_process(true);g.player.input_enabled=g.mode=="interactive";stream_ready=true;g.shoppers_v18.update_near()
- get_viewport().disable_3d=false;game.show();RenderingServer.set_render_loop_enabled(initial_render_loop_was_enabled);DisplayServer.window_set_title("FIND YOURSELF v36 独立検証")
+ get_viewport().disable_3d=false;game.show();RenderingServer.set_render_loop_enabled(initial_render_loop_was_enabled);DisplayServer.window_set_title("FIND YOURSELF v37 独立検証")
  profile_mark("physics_sync_and_nearby_NPC")
  stats.initial_wayfinding_resident = signs_stream.active_mounts.size()
  stats.available_wayfinding_signs = signs_stream.definitions.size()
  stats.C_canopies_deferred_at_boot = not exterior_loaded
- g.results={"version":"v36","streaming":true,"all_building_layers":15,"stores":480,"NPC_records":43,"startup_ms":(Time.get_ticks_usec()-begin)/1000.,"adapter":RenderingServer.get_video_adapter_name(),"renderer":RenderingServer.get_current_rendering_method(),"main_game_loaded":false,"Windows_GPU_tested":false};g.results.ES_models_at_start=g.animator.banks.size();g.results.ES_definitions=g.animator.definitions.size();g.results.startup_profile=profile_spans;g.results.startup_zone_stats=stats.duplicate();print("V30_STREAM_READY ",JSON.stringify(g.results)," ",JSON.stringify(resident_counts()))
+ g.results={"version":"v37","streaming":true,"all_building_layers":15,"stores":480,"NPC_records":43,"startup_ms":(Time.get_ticks_usec()-begin)/1000.,"adapter":RenderingServer.get_video_adapter_name(),"renderer":RenderingServer.get_current_rendering_method(),"main_game_loaded":false,"Windows_GPU_tested":false};g.results.ES_models_at_start=g.animator.banks.size();g.results.ES_definitions=g.animator.definitions.size();g.results.startup_profile=profile_spans;g.results.startup_zone_stats=stats.duplicate();print("V30_STREAM_READY ",JSON.stringify(g.results)," ",JSON.stringify(resident_counts()))
 
 func _exit_tree() -> void:
  stream_ready = false

@@ -8,12 +8,17 @@ var controls: Label
 var last_check: int = -LOCATION_CHECK_MS
 var label: String = "A館  1F"
 var controls_until: int
+var journal := preload("res://shop_journal_v37.gd").new()
+var last_visit_tick := 0
 var pin_caption := ""
 var pin_id := ""
 
 func setup(g: Node3D) -> void:
 	game = g
 	name = "MallPresentation"
+	journal.setup(game)
+	game.ui.map.journal = journal
+	last_visit_tick = Time.get_ticks_msec()
 	var hud: Label = game.hud
 	hud.position = Vector2(28, 25)
 	hud.add_theme_font_size_override("font_size", 21)
@@ -50,6 +55,11 @@ func refresh() -> void:
 	var now := Time.get_ticks_msec()
 	var hud: Label = game.hud
 	var map_screen = game.ui.map
+	if now-last_visit_tick>=350:
+		var seconds:=minf((now-last_visit_tick)*.001,.6)
+		last_visit_tick=now
+		if game.ui.overlay.is_empty() and game.player.input_enabled:
+			journal.sample(game.player.global_position,seconds)
 	var selected_id := "" if map_screen.pinned.is_empty() else str(map_screen.pinned.item.id)
 	if now - last_check >= LOCATION_CHECK_MS or selected_id != pin_id:
 		pin_id = selected_id
@@ -64,6 +74,8 @@ func refresh() -> void:
 		controls.text = CONTROLS if expanded else "M  館内マップ    H  操作ガイド"
 		controls.visible = game.ui.overlay.is_empty() and hud.visible
 	var message := label
+	if not journal.current_caption.is_empty():
+		message += "\n"+journal.current_caption
 	if not pin_caption.is_empty():
 		message += "\n" + pin_caption
 	if game.player.belt_id != "":
@@ -73,4 +85,4 @@ func refresh() -> void:
 	if game.developer_mode():
 		var point: Vector3 = game.player.global_position
 		message += "\n%.1f / %.2f / %.1f m   FPS %d" % [point.x, point.y, point.z, Engine.get_frames_per_second()]
-	hud.text = message
+	if hud.text != message: hud.text = message

@@ -271,6 +271,26 @@ static func machine_case(rise: float, run: float, brushed: Material, landing: Ma
 			box(comb, Vector3(x, level + .033,start - side*.028),Vector3(.013,.008,.062))
 	add_surface(plates, mesh, landing)
 	add_surface(comb, mesh, accent)
+	# The sealed light strip is rebated into the inward-facing skirt, outside
+	# the tread envelope. It follows the horizontal landings and inclined run.
+	var strip:=SurfaceTool.new()
+	strip.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var diffuser:=material(Color("#d8d4b7"),.08,.46)
+	diffuser.emission_enabled=true
+	diffuser.emission=Color("#f7e6b4")
+	diffuser.emission_energy_multiplier=.67
+	diffuser.cull_mode=BaseMaterial3D.CULL_DISABLED
+	strip.set_material(diffuser)
+	for i in range(knots.size()-1):
+		var a:float=knots[i]
+		var b:float=knots[i+1]
+		for side:float in [-1.,1.]:
+			var x:float=side*.733
+			var ya:=height(a,rise,run)
+			var yb:=height(b,rise,run)
+			basic_face(strip,[Vector3(x,ya+.159,a),Vector3(x,yb+.159,b),Vector3(x,yb+.179,b),Vector3(x,ya+.179,a)])
+	strip.generate_normals()
+	strip.commit(mesh)
 	glass_balustrades(mesh, rise, run, glass)
 	return mesh
 

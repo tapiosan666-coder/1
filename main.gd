@@ -376,7 +376,7 @@ func _ready()->void:
  if not OS.get_cmdline_user_args().has("--v27-baseline"):
   if comparison_B_v28:interactive_pose({"eye":[-209,1.65,-38],"look":[-196,2.5,-38],"fov":70})
   elif es_site_proposal:interactive_pose({"eye":[-182,1.65,-6.5],"look":[-194,3.0,-14.0],"fov":72})
- var bottom=Label.new();bottom.add_theme_font_override("font",font);bottom.add_theme_font_size_override("font_size",14);bottom.position=Vector2(22,1015);bottom.text="v36 | WASD 移動 / Shift 速歩 / F 扉・EV / M 館内マップ / Esc メニュー\nF1 A館 / F2 B館 / F3 C館";layer.add_child(bottom)
+ var bottom=Label.new();bottom.add_theme_font_override("font",font);bottom.add_theme_font_size_override("font_size",14);bottom.position=Vector2(22,1015);bottom.text="v37 | WASD 移動 / Shift 速歩 / F 扉・EV / M 館内マップ / Esc メニュー\nF1 A館 / F2 B館 / F3 C館";layer.add_child(bottom)
  if not visual_v7 and bool(ProjectSettings.get_setting("rendering/quality/v14_local_probe_reflections",false))and mode not in ["walk-test","walk-v8","ui-test","bake-gi"]:
   for d in [[Vector3(350,3,-32),Vector3(110,12,110)],[Vector3(0,3,8),Vector3(110,12,110)]]:
    var probe=ReflectionProbe.new();probe.position=d[0];probe.size=d[1];probe.interior=true;probe.box_projection=true;probe.max_distance=60;probe.intensity=.7;probe.enable_shadows=false;probe.update_mode=ReflectionProbe.UPDATE_ONCE;probe.ambient_mode=ReflectionProbe.AMBIENT_DISABLED;add_child(probe)
@@ -412,7 +412,7 @@ func _process(dt:float)->void:
   if mall_presentation != null:
    mall_presentation.refresh()
   else:
-   hud.text = "FIND YOURSELF  v36\n位置 %.1f / %.2f / %.1f m   FPS %.1f\n%s" % [player.position.x, player.position.y, player.position.z, Engine.get_frames_per_second(), "ESCALATOR " + player.belt_id if player.belt_id != "" else ""]
+   hud.text = "FIND YOURSELF  v37\n位置 %.1f / %.2f / %.1f m   FPS %.1f\n%s" % [player.position.x, player.position.y, player.position.z, Engine.get_frames_per_second(), "ESCALATOR " + player.belt_id if player.belt_id != "" else ""]
    if notice_seconds > 0.0:
     hud.text += "\n" + interaction_notice
  if developer_mode() and mode=="interactive" and ui.overlay=="":

@@ -4,6 +4,10 @@ var input_enabled:bool=true
 var auto_target:Vector3
 var auto_active:bool=false
 var auto_speed:float=5.0
+var tracking_target:=Vector3.INF
+var check_position:=Vector3.ZERO
+var stalled_time:=0.
+var recovery_time:=0.
 var previous:Vector3
 var ticks:int=0
 var landed:bool=false
@@ -37,7 +41,24 @@ func _physics_process(dt:float)->void:
  var motion=Vector3.ZERO
  if auto_active:
   var d=auto_target-global_position;d.y=0
-  if d.length()>.06:motion=d.normalized()*min(auto_speed,d.length()/dt)
+  if tracking_target!=auto_target:
+   tracking_target=auto_target
+   check_position=global_position
+   stalled_time=0.
+   recovery_time=0.
+  elif global_position.distance_squared_to(check_position)>.0064:
+   check_position=global_position
+   stalled_time=0.
+  else:
+   stalled_time+=dt
+  # At a stair crest the capsule can rest against the landing when a slow
+  # guided walk keeps applying a downward component. Resume at walking pace.
+  if stalled_time>.22 and is_on_floor() and auto_target.y-global_position.y>.06:
+   recovery_time=.45
+   stalled_time=0.
+  var pace:=maxf(auto_speed,4.3) if recovery_time>0. else auto_speed
+  recovery_time=maxf(0.,recovery_time-dt)
+  if d.length()>.06:motion=d.normalized()*min(pace,d.length()/dt)
  elif input_enabled:
   var x=float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A))
   var z=float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W))

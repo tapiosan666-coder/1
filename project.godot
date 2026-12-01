@@ -1,7 +1,7 @@
 ; Independent validation project. Does not load FIND YOURSELF game scenes or saves.
 config_version=5
 [application]
-config/name="FIND YOURSELF - v36"
+config/name="FIND YOURSELF - v37"
 run/main_scene="res://main.tscn"
 run/max_fps=144
 config/features=PackedStringArray("4.6", "Forward Plus")
@@ -28,3 +28,17 @@ settings/stdout/print_fps=false
 
 [navigation]
 3d/merge_rasterizer_cell_scale=0.01
+
+[shader_globals]
+quarry_0={
+"type": "sampler2D",
+"value": "res://assets/v37/quarry-0.png"
+}
+quarry_1={
+"type": "sampler2D",
+"value": "res://assets/v37/quarry-1.png"
+}
+quarry_2={
+"type": "sampler2D",
+"value": "res://assets/v37/quarry-2.png"
+}

@@ -8,6 +8,7 @@ const LOCAL_DESIGNS := [
 	preload("res://store_studios_v36.gd"),
 	preload("res://b_gallery_v35.gd"),
 	preload("res://c_promenade_v35.gd"),
+	preload("res://district_stream_v37.gd"),
 ]
 var designers: Array[Node] = []
 

@@ -15,6 +15,7 @@ var finishes: Array[StandardMaterial3D] = []
 var joinery_cache: Dictionary = {}
 var print_finishes: Dictionary = {}
 var elapsed := 0.0
+var last_query := Vector3.INF
 var washers: Array[SpotLight3D] = []
 
 func setup(game: Node3D) -> void:
@@ -55,6 +56,8 @@ func _process(delta:float) -> void:
 func update_near() -> void:
  if not is_instance_valid(player):return
  var p := player.global_position
+ if p.distance_squared_to(last_query)<.16:return
+ last_query=p
  for id:String in active.keys():
   var root:Node3D = active[id]
   if absf(root.position.y-p.y-2.45)>7. or Vector2(root.position.x-p.x,root.position.z-p.z).length_squared()>RETAIN_M*RETAIN_M:

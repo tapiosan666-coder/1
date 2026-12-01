@@ -6,7 +6,7 @@ static func body_mesh(style:int, source:Mesh) -> ArrayMesh:
  if not source.resource_path.is_empty() and meshes.has(cache_key): return meshes[cache_key]
  var mesh: ArrayMesh
  if source.resource_path == "res://assets/v19/character/shopper-motion.scn::ArrayMesh_2c10q":
-  mesh = load("res://assets/v36/shopper-clothing-%d.res" % variant)
+  mesh = load("res://assets/v37/npc-clothing-%d.res" % variant)
  if mesh == null:
   mesh = build_variant(variant, source)
  if not source.resource_path.is_empty(): meshes[cache_key] = mesh

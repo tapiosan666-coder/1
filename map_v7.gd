@@ -51,6 +51,7 @@ var brand_registry: Dictionary = {}
 var geometry_cache: Dictionary = {}
 var location_polygons: Dictionary = {}
 var map_labels: Array[Dictionary] = []
+var journal: RefCounted
 var store_entrances: Dictionary = {}
 
 func setup(floors: Array, body: CharacterBody3D, interface_font: Font, brands: Dictionary = {}) -> void:
@@ -230,6 +231,8 @@ func refresh_directory() -> void:
   var title := str(record.title)
   if item.kind != "店舗":
    title += "  " + str(item.id)
+  if item.kind=="店舗" and journal!=null and journal.visits.has(item.id):
+   title="✓  "+title
   var index := results.add_item(title + location_suffix + ("" if item.implemented else "  ×"))
   results.set_item_tooltip(index, "%s\n%s  %s\n%s" % [title, floor_title(floor), record.category, item.id])
   result_rows.append(record)
@@ -238,6 +241,8 @@ func refresh_directory() -> void:
  var count_text := "%d件" % result_rows.size()
  if result_rows.is_empty():
   count_text = "該当する行き先がありません"
+ if journal!=null:
+  count_text += "　｜　%s館の探訪 %d / %d" % [wing,int(journal.wing_visits.get(wing,0)),int(journal.totals.get(wing,0))]
  summary_label.text = count_text
 
 func pin_directory_item(index: int) -> void:
@@ -267,6 +272,7 @@ func update_pin_caption() -> void:
  if label.length() > 32:
   label = label.substr(0, 31) + "…"
  var extra := "" if item.implemented else " / 未公開"
+ if journal!=null and journal.visits.has(item.id):extra += " / 訪問済み"
  var pin_type := "店舗入口" if item.kind == "店舗" and store_entrances.has(item.id) else str(item.kind)
  details_label.text = label + "\n" + location_text + "　" + pin_type + extra + "\n" + str(item.id)
 

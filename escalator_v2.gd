@@ -56,6 +56,13 @@ func machine_resources(rise: float, run: float) -> Dictionary:
   }
  return shared_machines[key]
 
+func storey_label(y:float) -> String:
+ if y < -1.:return "B1"
+ if y < 3.:return "1F"
+ if y < 8.:return "2F"
+ if y < 14.:return "3F"
+ return "RF"
+
 func create_bank(data: Dictionary) -> void:
  var rise := float(data.rise_m)
  var run := float(data.run_m)
@@ -212,7 +219,7 @@ func mount_direction_panel(assembly: Node3D, bank: Dictionary, side: float) -> v
   indicator.font_size = 68
   indicator.pixel_size = .0027
   indicator.text = "↑"
-  indicator.position = Vector3(0., .041, .0255)
+  indicator.position = Vector3(0., .057, .0255)
   indicator.modulate = Color("#9ff6cc")
   indicator.outline_size = 0
   indicator.double_sided = false
@@ -230,7 +237,7 @@ func mount_direction_panel(assembly: Node3D, bank: Dictionary, side: float) -> v
  caption.font = label_font
  caption.font_size = 36 if entering else 24
  caption.pixel_size = .0025
- caption.text = destination if entering else "進入禁止"
+ caption.text = storey_label(bank.c.y + (0. if upper else float(bank.rise))) if entering else "進入禁止"
  caption.position = Vector3(0., -.091, .0255)
  caption.modulate = Color("#f2f7ee")
  caption.outline_size = 0

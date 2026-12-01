@@ -1,4 +1,13 @@
 extends "res://shopper_actor_v18.gd"
+static var costume_materials:Dictionary={}
+static func tinted(source:Material,color:Color) -> Material:
+ var key:=[source,color]
+ if not costume_materials.has(key):
+  var mat:Material=source.duplicate()
+  mat.albedo_color=color
+  costume_materials[key]=mat
+ return costume_materials[key]
+
 var female:Node3D
 var activity:String="waiting"
 var activity_time:float=0.
@@ -24,17 +33,18 @@ func setup(g,d:Dictionary)->void:
   visual=load("res://assets/v19/character/shopper-motion.scn").instantiate();add_child(visual);rig=visual.get_node("Skeleton3D");visual.scale=Vector3.ONE*float(d.get("scale",.95))
   var palette:Array=[Color("364c59"),Color("8b6b52"),Color("6b755d"),Color("b4aaa0"),Color("5b4c60"),Color("9b6857")];var parts:Array=[];collect(visual,parts)
   for part:MeshInstance3D in parts:
+   if part.name=="head":part.mesh=preload("res://assets/v37/npc-head.res")
    if part.name=="ContinuousClothing":
     part.mesh=load("res://skin_palette_v19.gd").body_mesh(index,part.mesh)
     part.custom_aabb=AABB(Vector3(-.7,-.25,-.95),Vector3(1.4,2.5,1.9));part.visibility_range_end=75
    elif "hair"in str(part.name):
     for s in part.mesh.get_surface_count():
-     var mat=part.mesh.surface_get_material(s).duplicate();mat.albedo_color=[Color("201b18"),Color("493326"),Color("61594d"),Color("342c30")][index%4];part.set_surface_override_material(s,mat)
+     part.set_surface_override_material(s,tinted(part.mesh.surface_get_material(s),[Color("201b18"),Color("493326"),Color("61594d"),Color("342c30")][index%4]))
     part.scale=Vector3(1.04,1.06,1.05)if index%3==1 else Vector3(.98,.95,1.03)if index%3==2 else Vector3.ONE;part.visibility_range_end=55
    else:
     if "head"in str(part.name)or"hand"in str(part.name):
      for surface in part.mesh.get_surface_count():
-      var skin=part.mesh.surface_get_material(surface).duplicate();skin.albedo_color=[Color("c49a7b"),Color("9c7256"),Color("d2ad93")][index%3];part.set_surface_override_material(surface,skin)
+      part.set_surface_override_material(surface,tinted(part.mesh.surface_get_material(surface),[Color("c49a7b"),Color("9c7256"),Color("d2ad93")][index%3]))
     part.visibility_range_end=22 if "eye"in str(part.name)or"hand"in str(part.name)else 65
   # Hair changes are separate authored meshes, not colour changes alone.
   if index%3!=0:
@@ -160,6 +170,15 @@ func nearby_people_speed_factor(direction: Vector3) -> float:
 func leg_pose(side:int,foot_y:float,foot_z:float,hip_y:float)->void:
  var l1:float=.45;var l2:float=.44;var dy:float=foot_y-hip_y;var dz:float=foot_z;var distance:float=minf(sqrt(dy*dy+dz*dz),l1+l2-.0001);var along:float=(l1*l1-l2*l2+distance*distance)/(2.*distance);var height:float=sqrt(maxf(0.,l1*l1-along*along));var ny:float=dy/maxf(.0001,sqrt(dy*dy+dz*dz));var nz:float=dz/maxf(.0001,sqrt(dy*dy+dz*dz));var knee_y:float=hip_y+ny*along-nz*height;var knee_z:float=nz*along+ny*height
  var hip:float=atan2(-knee_z,hip_y-knee_y);var shin:float=atan2(-(foot_z-knee_z),knee_y-foot_y)-hip;rig.set_bone_pose_rotation(5+side*2,Quaternion(Vector3.RIGHT,hip));rig.set_bone_pose_rotation(6+side*2,Quaternion(Vector3.RIGHT,shin));rig.set_bone_pose_rotation(10+side,Quaternion(Vector3.RIGHT,-hip-shin))
+var attention_yaw:=0.
+func attention_target(t:float) -> float:
+ if game==null or game.player==null or record.role=="walking" or seated_weight>.7:return 0.
+ var visitor:Vector3=to_local(game.player.global_position)
+ var distance:=Vector2(visitor.x,visitor.z).length()
+ if absf(visitor.y)>1.0 or distance>4.4 or distance<.8 or visitor.z>=-.10:return 0.
+ var gate:=sin(t*.64+float(record.phase)*2.7)
+ return clampf(atan2(-visitor.x,-visitor.z),-.48,.48)*smoothstep(.12,.74,gate)*(1.-smoothstep(2.6,4.4,distance))
+
 func pose(t:float,moving:bool)->void:
  # super.setup dispatches here before the v19 mesh/rig replacement; stay safe.
  if record.is_empty()or visual==null or rig==null:return
@@ -181,4 +200,5 @@ func pose(t:float,moving:bool)->void:
  var arm_swing:float=sin(gait_phase*TAU)*.20*motion_weight*(1.-weight);rig.set_bone_pose_rotation(1,Quaternion(Vector3.RIGHT,-arm_swing+weight*.25)*Quaternion(Vector3.BACK,.282));rig.set_bone_pose_rotation(3,Quaternion(Vector3.RIGHT,arm_swing+weight*.25)*Quaternion(Vector3.BACK,-.282));rig.set_bone_pose_rotation(2,Quaternion(Vector3.RIGHT,weight*.75));rig.set_bone_pose_rotation(4,Quaternion(Vector3.RIGHT,weight*.75))
  if activity=="browse":rig.set_bone_pose_rotation(3,Quaternion(Vector3.RIGHT,.24*(.5-.5*cos(activity_time*.8)))*Quaternion(Vector3.BACK,-.24));rig.set_bone_pose_rotation(4,Quaternion(Vector3.RIGHT,.45*(.5-.5*cos(activity_time*.8))))
  elif activity=="conversation":rig.set_bone_pose_rotation(4,Quaternion(Vector3.RIGHT,.30+.12*sin(t*.7+float(record.phase))))
- rig.set_bone_pose_rotation(9,Quaternion(Vector3.UP,sin(t*.4+float(record.phase))*.065)*Quaternion(Vector3.RIGHT,.07 if activity=="browse"else 0.))
+ attention_yaw=move_toward(attention_yaw,attention_target(t),maxf(.016,pending_pose_dt)*.70)
+ rig.set_bone_pose_rotation(9,Quaternion(Vector3.UP,attention_yaw+sin(t*.4+float(record.phase))*.065)*Quaternion(Vector3.RIGHT,.07 if activity=="browse"else 0.))

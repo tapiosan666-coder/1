@@ -14,6 +14,7 @@ var resident: Dictionary = {}
 var palette: Dictionary = {}
 var textures: Dictionary = {}
 var timer := 0.0
+var last_query := Vector3.INF
 
 func setup(scene: Node3D) -> void:
  game = scene
@@ -30,6 +31,8 @@ func _process(delta: float) -> void:
 func update_near() -> void:
  if not is_instance_valid(game) or not is_instance_valid(game.get("player")): return
  var eye: Vector3 = game.player.position
+ if eye.distance_squared_to(last_query)<1.:return
+ last_query=eye
  for row: Dictionary in zones:
   var at := Vector3(row.p[0],row.p[1],row.p[2])
   var radius2 := Vector2(at.x-eye.x,at.z-eye.z).length_squared()
@@ -61,11 +64,11 @@ func materials(wing:String) -> Array:
  palette[wing]=out
  return out
 
-func inlay(wing:String, district:int) -> Material:
- var key: String=wing+str(district)
+func inlay(wing:String, zone:String) -> Material:
+ var key: String=zone
  if textures.has(key):return textures[key]
  var mat:=StandardMaterial3D.new()
- mat.albedo_texture=load("res://assets/v36/commons/inlay-"+key+".webp")
+ mat.albedo_texture=load("res://assets/v37/courts/"+zone+"-stone.webp")
  mat.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
  mat.roughness=.56 if wing=="C" else .4
  textures[key]=mat
@@ -100,8 +103,8 @@ func tool_for(mat:Material) -> SurfaceTool:
  tool.set_material(mat)
  return tool
 
-func medallion(width:float,depth:float,wing:String,district:int) -> ArrayMesh:
- var tool:=tool_for(inlay(wing,district))
+func medallion(width:float,depth:float,wing:String,zone:String) -> ArrayMesh:
+ var tool:=tool_for(inlay(wing,zone))
  var vertices := PackedVector2Array()
  # Metal-edged oval in the atrium, mitred stone in the city galleries,
  # and clipped brick corners on the outdoor walking decks.
@@ -303,6 +306,41 @@ func exhibition(bay:Node3D,row:Dictionary) -> void:
  artwork.material=textures[key]
  mesh_part(panel,artwork,"Local_shops_and_original_mural")
 
+func standard(bay:Node3D,row:Dictionary,width:float,depth:float) -> void:
+ var top:float=float(row.soffit_samples_y.min())-float(row.p[1])-.35
+ var high:=minf(1.15,top-2.69)
+ if high<.46:return
+ var w:=high*.60
+ var texture_key:String=str(row.zone)+"-standard"
+ if not textures.has(texture_key):
+  var cloth:=StandardMaterial3D.new()
+  cloth.albedo_texture=load("res://assets/v37/courts/"+texture_key+".webp")
+  cloth.roughness=.93
+  cloth.cull_mode=BaseMaterial3D.CULL_DISABLED
+  textures[texture_key]=cloth
+ var metal:=tool_for(materials(row.wing)[1])
+ var textile:=tool_for(textures[texture_key])
+ var sides: Array = [-1.,1.] if width>4.8 else [1.]
+ for side:float in sides:
+  var x:=side*.38*width
+  var z:float=side*.15*depth
+  # Both loops clasp the surveyed side rail; the hanging cloth clears the
+  # floor by at least 2.69 m and leaves the centreline and signs visible.
+  for v:float in [-.42,.42]:
+   bar(metal,Vector3(x,top,z+w*v),Vector3(x,top-.105,z+w*v),.022,.022)
+  for y:float in [top-.11,top-high]:
+   bar(metal,Vector3(x,y,z-w*.54),Vector3(x,y,z+w*.54),.024,.029)
+  for i in 8:
+   var a:=float(i)/8.
+   var b:=float(i+1)/8.
+   for uv:Vector2 in [Vector2(a,0),Vector2(b,0),Vector2(b,1),Vector2(a,0),Vector2(b,1),Vector2(a,1)]:
+    var wave:=.024*sin(uv.x*TAU*1.5)*sin(uv.y*PI)
+    textile.set_uv(uv)
+    textile.set_normal(Vector3(side,0,0))
+    textile.add_vertex(Vector3(x+wave,lerpf(top-.115,top-high+.015,uv.y),z+(uv.x-.5)*w))
+ mesh_part(bay,metal.commit(),"Gallery_standard_rods")
+ mesh_part(bay,textile.commit(),"Seasonal_exhibition_fabric")
+
 func build(row:Dictionary) -> Node3D:
  var bay:=Node3D.new()
  bay.name=str(row.zone).validate_node_name()
@@ -311,9 +349,10 @@ func build(row:Dictionary) -> Node3D:
  bay.basis=Basis(Vector3.UP.cross(n),Vector3.UP,n)
  var width:=float(row.size[0])
  var depth:=float(row.size[1])
- mesh_part(bay,medallion(width,depth,row.wing,int(row.district)),"Cut_stone")
+ mesh_part(bay,medallion(width,depth,row.wing,str(row.zone)),"Cut_stone")
  if row.has("wall"):exhibition(bay,row)
  if row.canopy:
   mesh_part(bay,joinery(row,width,depth),"Suspended_joinery")
+  standard(bay,row,width,depth)
   if row.has("link"):bridge_plate(bay,row,width,depth)
  return bay
