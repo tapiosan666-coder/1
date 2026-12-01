@@ -90,6 +90,12 @@ func prepare(point:Vector3,deadline:int,ids:Array)->bool:
    advance(id,available_budget(deadline))
    complete=complete and done(id)
  return complete
+func publish_at(point:Vector3)->void:
+ # Teleport commits run between physics and render. Expose the already-mounted destination before restoring control.
+ for id:String in rooms:
+  rooms[id].root.visible=within(id,point,true,4.)
+ update_hands()
+
 func update_hands()->void:
  if hands.size()!=4:return
  var now:=Time.get_time_dict_from_system()

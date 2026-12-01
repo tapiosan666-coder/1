@@ -52,7 +52,9 @@ func _process(_delta:float)->void:
 	if is_instance_valid(game_root) and is_instance_valid(game_root.player):
 		prepare_arrival(game_root.player.position,Time.get_ticks_usec()+1800)
 
-func commit_arrival(_point:Vector3)->void:
+func commit_arrival(point:Vector3)->void:
+	var galleries:=game_root.get_node_or_null("V34_Mall_Art/GalleryTiles")
+	if galleries!=null:galleries.publish_at(point)
 	update_near()
 	for design in designers:design.set_process(true)
 	set_process(false)
