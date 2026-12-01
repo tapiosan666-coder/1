@@ -30,11 +30,11 @@ func request(index:int,foreground:bool)->bool:
  # At most one speculative station may compete with first-use district IO.
  if not foreground and (not reads.is_empty() or loaded.size()>=2):return false
  var path:String=stations[key].path
+ queued_at[key]=Time.get_ticks_msec()
  if Queue.request(path,"Resource",false)!=OK:
   invalid[key]=true
   return false
  reads[key]=path
- queued_at[key]=Time.get_ticks_msec()
  return true
 
 func poll(deadline:int)->void:

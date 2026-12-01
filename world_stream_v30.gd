@@ -808,6 +808,7 @@ func checked_floor(point:Vector3)->Dictionary:
  return hit
 
 func begin_transfer(shot:Dictionary,label:String,station:int)->bool:
+ var transfer_started:=Time.get_ticks_usec()
  var point:Vector3=game.v3(shot.get("walk_eye",shot.eye))-Vector3.UP*1.65
  if game.player.position.distance_squared_to(point)<.09 and not checked_floor(point).is_empty():
   game.apply_interactive_camera_pose(shot)
@@ -832,7 +833,7 @@ func begin_transfer(shot:Dictionary,label:String,station:int)->bool:
  travel = {
   "station":station, "art_ready":false,
   "wing": label, "point": point, "shot": shot, "facing": look.normalized(), "deferred_goods": all_zones.size()-needed.size(),
-  "started": Time.get_ticks_usec(), "queue": needed.duplicate(), "needed": needed,
+  "started": transfer_started, "queue": needed.duplicate(), "needed": needed,
   "player_physics": game.player.is_physics_processing(), "player_input": game.player.input_enabled,
   "elevator_physics": game.elevators.is_physics_processing(), "sales_process": sales.is_processing(),
   "local_ready": false, "local_ms": 0.0, "zones_ms": 0.0, "sales_prepare_ms": 0.0, "crowd_prepare_ms": 0.0,
@@ -925,7 +926,7 @@ func complete_travel() -> void:
   "loaded_chunks_at_handover": progress.needed.size(),
   "deferred_merchandise": progress.deferred_goods,
   "prepare_ms": (Time.get_ticks_usec() - token) / 1000.0,
-  "arrival_archive_io_ms": stations.last_io_ms,
+  "arrival_archive_io_ms": stations.last_io_ms if progress.station>=0 else null,
   "local_system_ms": progress.local_ms,
   "zone_queue_main_thread_ms": progress.zones_ms,
   "sales_prepare_main_thread_ms": progress.sales_prepare_ms,
@@ -1077,7 +1078,8 @@ func resident_counts()->Dictionary:
    if child is GeometryInstance3D:result.render_nodes+=1
  return result
 func boot(g)->void:
- profile_last=Time.get_ticks_usec()
+ var begin:=Time.get_ticks_usec()
+ profile_last=begin
  high_bytes=maxi(16,int(ProjectSettings.get_setting("streaming/world/soft_limit_mib",256)))*1024*1024
  walk_budget=WalkBudget.new()
  walk_budget.name="WalkStreamBudget"
@@ -1104,7 +1106,7 @@ func boot(g)->void:
    scopes = g.read_json("res://source/v31/sales-design.json").stores.map(func(s): return [s.id,s.scope])
   cleaned_namespace = ("v31-r7|" + JSON.stringify(scopes) + FileAccess.get_sha256("res://sales_v31.gd") + FileAccess.get_sha256("res://signs_v31.gd")).sha256_text().substr(0,16)
  profile_mark("cache_profile_and_source_validation")
- var begin:int=Time.get_ticks_usec();var context:Dictionary=g.read_json("res://assets/v30/world/context.json");definitions=g.read_json("res://assets/v30/world/index.json").zones
+ var context:Dictionary=g.read_json("res://assets/v30/world/context.json");definitions=g.read_json("res://assets/v30/world/index.json").zones
  build_tile_index()
  if FileAccess.file_exists("res://assets/v40/stream/world-overrides.json"):shell_overrides=g.read_json("res://assets/v40/stream/world-overrides.json")
  if FileAccess.file_exists("res://source/v40_stream/cell-weights.json"):cell_weights=g.read_json("res://source/v40_stream/cell-weights.json")
