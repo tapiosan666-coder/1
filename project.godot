@@ -1,7 +1,7 @@
 ; Independent validation project. Does not load FIND YOURSELF game scenes or saves.
 config_version=5
 [application]
-config/name="FIND YOURSELF - v37"
+config/name="FIND YOURSELF - v38"
 run/main_scene="res://main.tscn"
 run/max_fps=144
 config/features=PackedStringArray("4.6", "Forward Plus")
@@ -41,4 +41,54 @@ quarry_1={
 quarry_2={
 "type": "sampler2D",
 "value": "res://assets/v37/quarry-2.png"
+}
+
+finish_c0={
+"type": "sampler2D",
+"value": "res://assets/v38/surfaces/marble_01-color.webp"
+}
+
+finish_n0={
+"type": "sampler2D",
+"value": "res://assets/v38/surfaces/marble_01-normal-rough.png"
+}
+
+finish_c1={
+"type": "sampler2D",
+"value": "res://assets/v38/surfaces/terrazzo_tiles-color.webp"
+}
+
+finish_n1={
+"type": "sampler2D",
+"value": "res://assets/v38/surfaces/terrazzo_tiles-normal-rough.png"
+}
+
+finish_c2={
+"type": "sampler2D",
+"value": "res://assets/v38/surfaces/herringbone_pavement-color.webp"
+}
+
+finish_n2={
+"type": "sampler2D",
+"value": "res://assets/v38/surfaces/herringbone_pavement-normal-rough.png"
+}
+
+finish_c3={
+"type": "sampler2D",
+"value": "res://assets/v38/surfaces/wood_floor-color.webp"
+}
+
+finish_n3={
+"type": "sampler2D",
+"value": "res://assets/v38/surfaces/wood_floor-normal-rough.png"
+}
+
+finish_c4={
+"type": "sampler2D",
+"value": "res://assets/v38/surfaces/grey_plaster_02-color.webp"
+}
+
+finish_n4={
+"type": "sampler2D",
+"value": "res://assets/v38/surfaces/grey_plaster_02-normal-rough.png"
 }

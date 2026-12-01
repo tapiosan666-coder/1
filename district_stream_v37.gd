@@ -4,7 +4,7 @@ extends Node3D
 const TILE := 32.
 const RADIUS := 65.
 const RETAIN := 83.
-const DIRECTORY := "res://assets/v37/districts/"
+const DIRECTORY := "res://assets/v38/districts/"
 var game:Node3D
 var grid:Dictionary={}
 var live:Dictionary={}
@@ -24,12 +24,16 @@ func setup(scene:Node3D) -> void:
 	game=scene
 	var adapter:=RenderingServer.get_video_adapter_name().to_lower()
 	use_worker=not adapter.is_empty() and not adapter.contains("llvmpipe") and not adapter.contains("lavapipe")
-	var rows:Dictionary=scene.read_json("res://source/v37/cells.json")
+	var rows:Dictionary=scene.read_json("res://source/v38/cells.json")
 	for key:String in rows:
 		var p:Vector3=scene.v3(rows[key])
 		var cell:=Vector2i(floori(p.x/TILE),floori(p.z/TILE))
 		if not grid.has(cell):grid[cell]=[]
 		grid[cell].append([key,p])
+	var landscape:=Node3D.new()
+	landscape.set_script(load("res://greenbelt_v38.gd"))
+	add_child(landscape)
+	landscape.call("setup",scene.read_json("res://source/v38/greenbelt.json"))
 	prepare_entrance_lights()
 	update_near()
 
@@ -42,12 +46,17 @@ func prepare_entrance_lights() -> void:
 		var cell:=Vector2i(floori(p.x/16.),floori(p.z/16.))
 		if not light_grid.has(cell):light_grid[cell]=[]
 		light_grid[cell].append([p,inward,str(row.store_id).hash()])
-	for i in 2:
+	for emitter:Array in game.read_json("res://source/v38/lighting.json"):
+		var p:=Vector3(emitter[0],emitter[1],emitter[2])
+		var cell:=Vector2i(floori(p.x/16.),floori(p.z/16.))
+		if not light_grid.has(cell):light_grid[cell]=[]
+		light_grid[cell].append([p,Vector3.ZERO,int(emitter[3])])
+	for i in 4:
 		var lamp:=SpotLight3D.new()
 		lamp.visible=false
-		lamp.spot_range=7.
+		lamp.spot_range=8.8
 		lamp.spot_angle=48.
-		lamp.light_energy=1.12
+		lamp.light_energy=2.85
 		lamp.shadow_enabled=false
 		add_child(lamp)
 		entrance_lights.append(lamp)
@@ -60,7 +69,7 @@ func aim_entrance_lights(point:Vector3) -> void:
 			for r:Array in light_grid.get(Vector2i(x,z),[]):
 				var p:Vector3=r[0]
 				var dy:=p.y-point.y
-				if dy>.8 and dy<5.4 and p.distance_squared_to(point)<210.:nearby.append(r)
+				if dy>.8 and dy<6.0 and p.distance_squared_to(point)<210.:nearby.append(r)
 	nearby.sort_custom(func(a:Array,b:Array):return point.distance_squared_to(a[0])<point.distance_squared_to(b[0]))
 	for i in entrance_lights.size():
 		var lamp:=entrance_lights[i]

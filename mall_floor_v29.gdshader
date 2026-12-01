@@ -1,46 +1,21 @@
 shader_type spatial;
 render_mode cull_back;
-uniform int wing = 0;
-global uniform sampler2D quarry_0 : source_color, filter_linear_mipmap, repeat_enable;
-global uniform sampler2D quarry_1 : source_color, filter_linear_mipmap, repeat_enable;
-global uniform sampler2D quarry_2 : source_color, filter_linear_mipmap, repeat_enable;
-varying vec2 world_point;
-varying float elevation;
-void vertex() {
-	vec3 at=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
-	world_point=at.xz;
-	elevation=at.y;
-}
-float line_mask(float center, float half_width, float pixel) {
-	return 1.-smoothstep(half_width,half_width+pixel,abs(center));
-}
-void fragment() {
-	float floor_index=floor((elevation+.30)/5.4);
-	vec2 p=world_point;
-	float aa=max(.004,length(fwidth(p)));
-	vec4 swatch;
-	float metal=0.;
-	if (wing==0) {
-		swatch=texture(quarry_0,p/4.8);
-		float band=abs(mod(p.x+.18*p.y+floor_index*2.,18.)-9.);
-		float brass=line_mask(band-.28,.026,aa);
-		float edge=line_mask(band,.18,aa);
-		swatch.rgb=mix(swatch.rgb,vec3(.19,.25,.25),edge*.68);
-		swatch.rgb=mix(swatch.rgb,vec3(.54,.40,.21),brass*.86);
-		metal=brass*.35;
-	} else if (wing==1) {
-		swatch=texture(quarry_1,p/2.8);
-		float arc=abs(mod(length(p-vec2(5.5,9.3))+floor_index*.6,12.)-6.);
-		float stone=line_mask(arc,.22,aa);
-		swatch.rgb=mix(swatch.rgb,vec3(.19,.31,.29),stone*.78);
-		swatch.rgb=mix(swatch.rgb,vec3(.57,.41,.27),line_mask(arc-.31,.032,aa));
-	} else {
-		swatch=texture(quarry_2,p/3.2);
-		float span=mod(p.x-p.y*.16,19.)-9.5;
-		swatch.rgb=mix(swatch.rgb,vec3(.27,.30,.25),line_mask(abs(span)-.22,.085,aa)*.62);
-	}
-	ALBEDO=swatch.rgb;
-	ROUGHNESS=clamp(swatch.a,.28,.9);
-	METALLIC=metal;
-	SPECULAR=.36;
+#include "res://assets/v38/finish_field.gdshaderinc"
+uniform int wing=0;
+varying vec3 wp;
+void vertex(){wp=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;}
+void fragment(){
+ vec2 p=wp.xz;vec3 stone;vec4 surface;
+ float storey=floor((wp.y+.35)/5.45);
+ float scale=wing==0?2.35:(wing==1?2.7:3.4);
+ finish_sample(wing,p/scale,stone,surface);
+ float aa=max(.003,length(fwidth(p)));
+ float axis=wing==0?p.x+p.y*.19:wing==1?length(p-vec2(5.5,9.3)):p.y+p.x*.18;
+ float band=abs(mod(axis+storey*.75,wing==1?15.:20.)-(wing==1?7.5:10.));
+ float border=1.-smoothstep(.24,.24+aa,band);
+ float strip=1.-smoothstep(.016,.016+aa,abs(band-.275));
+ vec3 albedo=mix(stone,mix(stone*.46,vec3(.09,.15,.15),.40),border*.85);
+ ALBEDO=mix(albedo,vec3(.45,.31,.14),strip*.8);
+ ROUGHNESS=clamp(surface.a*(wing==2?.91:.55)+.13,.22,.88);
+ METALLIC=strip*.44;NORMAL_MAP=surface.rgb;NORMAL_MAP_DEPTH=wing==2?.78:.28;
 }

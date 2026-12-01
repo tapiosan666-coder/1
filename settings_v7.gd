@@ -18,7 +18,10 @@ var config_path: String = "user://site-v7-settings.cfg"
 
 func restore() -> void:
 	var config := ConfigFile.new()
-	if config.load(config_path) == OK:
+	var path := config_path
+	if not FileAccess.file_exists(path):
+		path = OS.get_user_data_dir().get_base_dir().path_join("FIND YOURSELF - v37/site-v7-settings.cfg")
+	if config.load(path) == OK:
 		resolution_index = clampi(int(config.get_value("display", "resolution_index", 0)), 0, RESOLUTIONS.size() - 1)
 		var cap := int(config.get_value("display", "fps_limit", 144))
 		fps_limit = cap if cap in LIMITS else 144

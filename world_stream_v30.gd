@@ -293,7 +293,7 @@ func install_initial(point: Vector3) -> bool:
  stats.initial_install_max_ms = 0.0
  stats.initial_install_budget_ms = 8.0
  stats.initial_loader = "Prepared collision and architectural shell, near/facing displays before first view; remote interior cells join the normal streaming queue."
- DisplayServer.window_set_title("FIND YOURSELF v37 読込 0 / %d" % needed.size())
+ DisplayServer.window_set_title("FIND YOURSELF v38 読込 0 / %d" % needed.size())
  var old_cap := Engine.max_fps
  Engine.max_fps = 0
  measure_initial_load = OS.get_cmdline_user_args().has("--startup-profile")
@@ -313,12 +313,12 @@ func install_initial(point: Vector3) -> bool:
   if not install_sync(d):
    Engine.max_fps = old_cap
    push_error("マップデータを読み込めません。完全なZIPを新しいフォルダへ展開してください。")
-   game.results = {"version": "v37", "startup_failed": true, "zone": d.id}
+   game.results = {"version": "v38", "startup_failed": true, "zone": d.id}
    return false
   stats.initial_install_max_ms = maxf(stats.initial_install_max_ms, (Time.get_ticks_usec()-start)/1000.)
   completed += 1
   if Time.get_ticks_usec() - last_yield >= 8000:
-   DisplayServer.window_set_title("FIND YOURSELF v37 読込 %d / %d" % [completed, needed.size()])
+   DisplayServer.window_set_title("FIND YOURSELF v38 読込 %d / %d" % [completed, needed.size()])
    await get_tree().process_frame
    last_yield = Time.get_ticks_usec()
  Engine.max_fps = old_cap
@@ -697,12 +697,12 @@ func boot(g)->void:
  profile_mark("exterior_and_UI")
  await get_tree().physics_frame;await get_tree().physics_frame
  g.player.set_physics_process(true);g.player.input_enabled=g.mode=="interactive";stream_ready=true;g.shoppers_v18.update_near()
- get_viewport().disable_3d=false;game.show();RenderingServer.set_render_loop_enabled(initial_render_loop_was_enabled);DisplayServer.window_set_title("FIND YOURSELF v37 独立検証")
+ get_viewport().disable_3d=false;game.show();RenderingServer.set_render_loop_enabled(initial_render_loop_was_enabled);DisplayServer.window_set_title("FIND YOURSELF v38 独立検証")
  profile_mark("physics_sync_and_nearby_NPC")
  stats.initial_wayfinding_resident = signs_stream.active_mounts.size()
  stats.available_wayfinding_signs = signs_stream.definitions.size()
  stats.C_canopies_deferred_at_boot = not exterior_loaded
- g.results={"version":"v37","streaming":true,"all_building_layers":15,"stores":480,"NPC_records":43,"startup_ms":(Time.get_ticks_usec()-begin)/1000.,"adapter":RenderingServer.get_video_adapter_name(),"renderer":RenderingServer.get_current_rendering_method(),"main_game_loaded":false,"Windows_GPU_tested":false};g.results.ES_models_at_start=g.animator.banks.size();g.results.ES_definitions=g.animator.definitions.size();g.results.startup_profile=profile_spans;g.results.startup_zone_stats=stats.duplicate();print("V30_STREAM_READY ",JSON.stringify(g.results)," ",JSON.stringify(resident_counts()))
+ g.results={"version":"v38","streaming":true,"all_building_layers":15,"stores":480,"NPC_records":43,"startup_ms":(Time.get_ticks_usec()-begin)/1000.,"adapter":RenderingServer.get_video_adapter_name(),"renderer":RenderingServer.get_current_rendering_method(),"main_game_loaded":false,"Windows_GPU_tested":false};g.results.ES_models_at_start=g.animator.banks.size();g.results.ES_definitions=g.animator.definitions.size();g.results.startup_profile=profile_spans;g.results.startup_zone_stats=stats.duplicate();print("V30_STREAM_READY ",JSON.stringify(g.results)," ",JSON.stringify(resident_counts()))
 
 func _exit_tree() -> void:
  stream_ready = false

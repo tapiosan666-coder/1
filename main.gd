@@ -434,15 +434,43 @@ func setup_presentation() -> void:
 func build_environment()->void:
  var world=WorldEnvironment.new();var env=Environment.new();world.environment=env
  env.background_mode=Environment.BG_SKY
- var sky=Sky.new();var sky_mat=ProceduralSkyMaterial.new();sky_mat.sky_top_color=Color(.25,.46,.74);sky_mat.sky_horizon_color=Color(.81,.88,.93);sky_mat.ground_bottom_color=Color(.14,.13,.11);sky_mat.ground_horizon_color=Color(.45,.45,.42);sky.sky_material=sky_mat;env.sky=sky
- env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;env.ambient_light_color=Color(.88,.89,.88);env.ambient_light_energy=.70;env.reflected_light_source=2
- env.tonemap_mode=Environment.TONE_MAPPER_FILMIC;env.tonemap_exposure=.90
- if not visual_v7:
-  env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR;env.ambient_light_color=Color(.94,.94,.90);env.ambient_light_energy=.40;env.ambient_light_sky_contribution=.25;env.reflected_light_source=Environment.REFLECTION_SOURCE_SKY;env.tonemap_mode=Environment.TONE_MAPPER_ACES;env.tonemap_exposure=.95;env.tonemap_white=5.0;env.ssao_enabled=true;env.ssao_radius=1.4;env.ssao_intensity=1.5;env.ssil_enabled=true;env.ssil_intensity=.45;env.ssr_enabled=true;env.glow_enabled=true;env.glow_intensity=.18
+ var sky:=Sky.new()
+ var daylight:=PanoramaSkyMaterial.new()
+ daylight.panorama=load("res://assets/v38/surfaces/daylight.hdr")
+ daylight.energy_multiplier=.72
+ sky.sky_material=daylight
+ sky.radiance_size=Sky.RADIANCE_SIZE_128
+ sky.process_mode=Sky.PROCESS_MODE_QUALITY
+ env.sky=sky
+ env.sky_rotation=Vector3(0,deg_to_rad(-28.),0)
+ env.ambient_light_source=Environment.AMBIENT_SOURCE_SKY
+ env.ambient_light_energy=.53
+ env.ambient_light_sky_contribution=.73
+ env.ambient_light_color=Color("#e8dccc")
+ env.reflected_light_source=Environment.REFLECTION_SOURCE_SKY
+ env.tonemap_mode=Environment.TONE_MAPPER_ACES
+ env.tonemap_exposure=.95
+ env.tonemap_white=5.2
+ env.ssao_enabled=true
+ env.ssao_radius=.9
+ env.ssao_intensity=1.45
+ env.ssao_light_affect=.40
+ env.glow_enabled=true
+ env.glow_intensity=.20
+ env.glow_hdr_threshold=1.45
  add_child(world)
- var sun=DirectionalLight3D.new();sun.name="Daylight";sun.rotation_degrees=Vector3(-58,-32,0);sun.light_energy=.12;sun.light_color=Color(1,.98,.93);sun.shadow_enabled=true;sun.directional_shadow_max_distance=95;sun.shadow_bias=.12;sun.shadow_normal_bias=1.2;sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS;add_child(sun)
- if not visual_v7:sun.light_energy=1.10;sun.light_color=Color(1,.96,.88);sun.shadow_bias=.018;sun.shadow_normal_bias=.12
- var fill=DirectionalLight3D.new();fill.rotation_degrees=Vector3(-30,140,0);fill.light_color=Color(.72,.82,1);fill.sky_mode=DirectionalLight3D.SKY_MODE_LIGHT_ONLY;fill.light_energy=.08;fill.shadow_enabled=false;add_child(fill)
+ var sun:=DirectionalLight3D.new()
+ sun.name="Daylight"
+ sun.rotation_degrees=Vector3(-49.,-35.,0.)
+ sun.light_energy=1.33
+ sun.light_color=Color("#fff0db")
+ sun.light_angular_distance=.65
+ sun.shadow_enabled=true
+ sun.directional_shadow_max_distance=100
+ sun.shadow_bias=.025
+ sun.shadow_normal_bias=.15
+ sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+ add_child(sun)
 func plain(color:Color,rough:float=.5,metal:float=0)->StandardMaterial3D:
  var m=StandardMaterial3D.new();m.albedo_color=color;m.roughness=rough;m.metallic=metal;m.vertex_color_use_as_albedo=true;m.cull_mode=BaseMaterial3D.CULL_DISABLED;m.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC;return m
 func build_materials()->void:

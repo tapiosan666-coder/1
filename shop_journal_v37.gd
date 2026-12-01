@@ -34,7 +34,10 @@ func setup(game:Node3D) -> void:
 					if not grid.has(key):grid[key]=[]
 					grid[key].append(part)
 	var cfg:=ConfigFile.new()
-	if cfg.load(SAVE_PATH)==OK:
+	var path:=SAVE_PATH
+	if not FileAccess.file_exists(path):
+		path=OS.get_user_data_dir().get_base_dir().path_join("FIND YOURSELF - v37/mall-exploration-v37.cfg")
+	if cfg.load(path)==OK:
 		for id in cfg.get_value("walk","visits",[]):
 			if shops.has(id) and not visits.has(id):register(id)
 
