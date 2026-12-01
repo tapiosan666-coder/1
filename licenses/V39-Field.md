@@ -1,0 +1,3 @@
+# v39 field equipment, venue and environmental audio
+
+The portable reader, optical extension, glove, search cat, field case and trolley in assets/v39field were created for this project in Blender. Geometry recipes are in authoring/v39field. The scanner feedback is synthesized at runtime. Pulse Parade music/chart and the belt drive, espresso counter and cold-case loops were synthesized for this project without commercial samples, external recordings or copyrighted melodies. The photo booth uses the existing v20 mall avatar and bundled fonts under their existing notices. See licenses/v20 and licenses/Noto-OFL.txt.

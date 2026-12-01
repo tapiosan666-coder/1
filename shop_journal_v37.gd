@@ -36,7 +36,7 @@ func setup(game:Node3D) -> void:
 	var cfg:=ConfigFile.new()
 	var path:=SAVE_PATH
 	if not FileAccess.file_exists(path):
-		path=OS.get_user_data_dir().get_base_dir().path_join("FIND YOURSELF - v37/mall-exploration-v37.cfg")
+		path=previous_settings_file("mall-exploration-v37.cfg")
 	if cfg.load(path)==OK:
 		for id in cfg.get_value("walk","visits",[]):
 			if shops.has(id) and not visits.has(id):register(id)
@@ -77,3 +77,9 @@ func sample(world:Vector3,seconds:float) -> bool:
 	cfg.set_value("walk","visits",PackedStringArray(visits.keys()))
 	if cfg.save(SAVE_PATH)!=OK:push_warning("探訪記録を保存できませんでした。")
 	return true
+
+func previous_settings_file(filename:String)->String:
+	for version:String in ["v38","v37"]:
+		var previous_file:=OS.get_user_data_dir().get_base_dir().path_join("FIND YOURSELF - "+version).path_join(filename)
+		if FileAccess.file_exists(previous_file):return previous_file
+	return "user://"+filename

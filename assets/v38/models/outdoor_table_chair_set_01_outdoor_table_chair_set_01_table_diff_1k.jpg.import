@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bvet4tm7fnygv"
-path="res://.godot/imported/outdoor_table_chair_set_01_outdoor_table_chair_set_01_table_diff_1k.jpg-7b3da3574291d0a817d0ce3187202a6b.ctex"
+path.bptc="res://.godot/imported/outdoor_table_chair_set_01_outdoor_table_chair_set_01_table_diff_1k.jpg-7b3da3574291d0a817d0ce3187202a6b.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "5f014d46002504b15b50165c9a59808c"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/v38/models/outdoor_table_chair_set_01_outdoor_table_chair_set_01_table_diff_1k.jpg"
-dest_files=["res://.godot/imported/outdoor_table_chair_set_01_outdoor_table_chair_set_01_table_diff_1k.jpg-7b3da3574291d0a817d0ce3187202a6b.ctex"]
+dest_files=["res://.godot/imported/outdoor_table_chair_set_01_outdoor_table_chair_set_01_table_diff_1k.jpg-7b3da3574291d0a817d0ce3187202a6b.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

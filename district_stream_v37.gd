@@ -119,6 +119,8 @@ func attach(key:String,packed:PackedScene) -> void:
 		return
 	var node:Node3D=packed.instantiate()
 	add_child(node)
+	var runtime:Node=game.get_node("V30_Runtime")
+	if runtime.sun_cover!=null:runtime.sun_cover.prepare(node)
 	live[key]=node
 	loaded_cells+=1
 

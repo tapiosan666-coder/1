@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dkqvsqamnnvtk"
-path="res://.godot/imported/fixture_v25_library_wall_orienne-logo.png-acc37e20d0aae6a578e8a27f687ba8ae.ctex"
+path.bptc="res://.godot/imported/fixture_v25_library_wall_orienne-logo.png-acc37e20d0aae6a578e8a27f687ba8ae.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "26e5859ae005e1e98eda618a3596e2fb"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/v25/models/fixture_v25_library_wall_orienne-logo.png"
-dest_files=["res://.godot/imported/fixture_v25_library_wall_orienne-logo.png-acc37e20d0aae6a578e8a27f687ba8ae.ctex"]
+dest_files=["res://.godot/imported/fixture_v25_library_wall_orienne-logo.png-acc37e20d0aae6a578e8a27f687ba8ae.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

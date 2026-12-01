@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dkbqnflf6j2a2"
-path="res://.godot/imported/carrot_cake_carrot_cake_diff_1k.jpg-ce8eb71b7da2e41ad6e5e0b6de891b75.ctex"
+path.bptc="res://.godot/imported/carrot_cake_carrot_cake_diff_1k.jpg-ce8eb71b7da2e41ad6e5e0b6de891b75.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "16fe2fade94529607d069ea64e460e25"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/v38/models/carrot_cake_carrot_cake_diff_1k.jpg"
-dest_files=["res://.godot/imported/carrot_cake_carrot_cake_diff_1k.jpg-ce8eb71b7da2e41ad6e5e0b6de891b75.ctex"]
+dest_files=["res://.godot/imported/carrot_cake_carrot_cake_diff_1k.jpg-ce8eb71b7da2e41ad6e5e0b6de891b75.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

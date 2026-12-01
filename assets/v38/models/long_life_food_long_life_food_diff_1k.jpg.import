@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://beoii2t0gqakp"
-path="res://.godot/imported/long_life_food_long_life_food_diff_1k.jpg-6941c53d23d8045bc3c06b98f43c9c9e.ctex"
+path.bptc="res://.godot/imported/long_life_food_long_life_food_diff_1k.jpg-6941c53d23d8045bc3c06b98f43c9c9e.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ad86550759a508656488a09906167de8"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/v38/models/long_life_food_long_life_food_diff_1k.jpg"
-dest_files=["res://.godot/imported/long_life_food_long_life_food_diff_1k.jpg-6941c53d23d8045bc3c06b98f43c9c9e.ctex"]
+dest_files=["res://.godot/imported/long_life_food_long_life_food_diff_1k.jpg-6941c53d23d8045bc3c06b98f43c9c9e.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

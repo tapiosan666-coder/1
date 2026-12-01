@@ -1,5 +1,6 @@
 extends CanvasLayer
 var game
+var root:Control
 var map:Control
 var settings_panel:PanelContainer
 var lift_panel:PanelContainer
@@ -9,6 +10,9 @@ var resolution:OptionButton
 var caps:OptionButton
 var vsync:CheckButton
 var graphics:OptionButton
+var look:HSlider
+var fov:HSlider
+var invert:CheckButton
 var volume: HSlider
 var volume_value: Label
 var overlay:String=""
@@ -20,9 +24,9 @@ func setup(g, restored_settings = null)->void:
   settings = load("res://settings_v7.gd").new()
   settings.restore()
  var theme=Theme.new();theme.default_font=g.font;theme.default_font_size=22
- var root=Control.new();root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);root.mouse_filter=Control.MOUSE_FILTER_IGNORE;root.theme=theme;add_child(root)
+ root=Control.new();root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);root.mouse_filter=Control.MOUSE_FILTER_IGNORE;root.theme=theme;add_child(root)
  map=load("res://map_v7.gd").new();root.add_child(map);map.setup(g.read_json("res://source/v22/map-data-integrated.json"if g.a_continuous_v22 else"res://source/v22/map-data-combined.json"if g.c_open_proposal and g.es_site_proposal else"res://source/v15/map-data-C-option.json"if g.c_open_proposal else"res://source/v15/map-data-ES-option.json"if g.es_site_proposal else"res://source/v13/map-data.json"),g.player,g.font,g.brand_registry);map.close_requested.connect(close);map.visible=false
- settings_panel=PanelContainer.new();settings_panel.position=Vector2(555,233);settings_panel.size=Vector2(810,610);root.add_child(settings_panel);var style=StyleBoxFlat.new();style.bg_color=Color(.045,.065,.08,.98);style.content_margin_left=24;style.content_margin_right=24;style.content_margin_top=24;style.content_margin_bottom=24;style.corner_radius_top_left=12;style.corner_radius_top_right=12;style.corner_radius_bottom_left=12;style.corner_radius_bottom_right=12;settings_panel.add_theme_stylebox_override("panel",style)
+ settings_panel=PanelContainer.new();settings_panel.position=Vector2(555,130);settings_panel.size=Vector2(810,820);root.add_child(settings_panel);var style=StyleBoxFlat.new();style.bg_color=Color(.045,.065,.08,.98);style.content_margin_left=24;style.content_margin_right=24;style.content_margin_top=24;style.content_margin_bottom=24;style.corner_radius_top_left=12;style.corner_radius_top_right=12;style.corner_radius_bottom_left=12;style.corner_radius_bottom_right=12;settings_panel.add_theme_stylebox_override("panel",style)
  var v=VBoxContainer.new();v.add_theme_constant_override("separation",13);settings_panel.add_child(v)
  var title=Label.new();title.text="設定 / Escで閉じる";title.add_theme_font_size_override("font_size",28);v.add_child(title)
  resolution=OptionButton.new()
@@ -57,6 +61,10 @@ func setup(g, restored_settings = null)->void:
  volume.value = settings.sound_level * 100.0
  volume_value.text = "%d%%" % int(volume.value)
  v.add_child(volume)
+ look=preference_slider(v,"マウス感度",.35,2.50,.05,settings.look_sensitivity)
+ fov=preference_slider(v,"視野角",60.,95.,1.,settings.field_of_view)
+ invert=CheckButton.new();invert.text="マウスの上下を反転";invert.button_pressed=settings.inverted_y;v.add_child(invert)
+ apply_camera_settings()
  var actions := HBoxContainer.new()
  actions.add_theme_constant_override("separation",16)
  var quit_game := Button.new()
@@ -73,13 +81,31 @@ func setup(g, restored_settings = null)->void:
   settings.vsync = vsync.button_pressed
   settings.graphics_index = graphics.selected
   settings.sound_level = volume.value / 100.0
+  settings.look_sensitivity=look.value
+  settings.field_of_view=fov.value
+  settings.inverted_y=invert.button_pressed
+  apply_camera_settings()
   settings.apply()
   close()
  )
  actions.add_child(apply)
  v.add_child(actions)
- var note=Label.new();note.text="設定は独立検証版に保存します。\nVSync ON時は、画面の更新速度が実際の上限にもなります。\n物理更新は60 Hz、描画FPSとは分離しています。";note.add_theme_font_size_override("font_size",18);v.add_child(note);settings_panel.visible=false
+ var note=Label.new();note.text="設定はこの端末に保存されます。";note.add_theme_font_size_override("font_size",18);v.add_child(note);settings_panel.visible=false
  lift_panel=PanelContainer.new();lift_panel.position=Vector2(710,180);lift_panel.size=Vector2(500,650);root.add_child(lift_panel);lift_buttons=VBoxContainer.new();lift_buttons.add_theme_constant_override("separation",12);lift_panel.add_child(lift_buttons);lift_panel.visible=false
+func preference_slider(parent:Control,caption:String,lo:float,hi:float,step:float,value:float)->HSlider:
+ var row:=HBoxContainer.new();parent.add_child(row)
+ var label:=Label.new();label.text=caption;label.custom_minimum_size.x=175;row.add_child(label)
+ var slider:=HSlider.new();slider.min_value=lo;slider.max_value=hi;slider.step=step;slider.value=value;slider.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(slider)
+ var current:=Label.new();current.custom_minimum_size.x=75;row.add_child(current)
+ var format_text:=func(v:float):current.text="%.0f°" % v if hi>10. else "%.2f×" % v
+ slider.value_changed.connect(format_text);format_text.call(value)
+ return slider
+
+func apply_camera_settings()->void:
+ game.player.look_sensitivity=settings.look_sensitivity
+ game.player.inverted_y=settings.inverted_y
+ game.player.camera.fov=settings.field_of_view
+
 func pause_player(value:bool)->void:
  if game.hud!=null:game.hud.visible=not value
  game.player.input_enabled=not value;game.player.reset_motion_state();game.player.set_physics_process(not value);game.elevators.set_physics_process(not value);game.animator.paused=value
@@ -99,6 +125,7 @@ func show_settings()->void:
  vsync.button_pressed = settings.vsync
  graphics.select(settings.graphics_index)
  volume.value = settings.sound_level * 100.0
+ look.value=settings.look_sensitivity;fov.value=settings.field_of_view;invert.button_pressed=settings.inverted_y
  settings_panel.show()
  pause_player(true)
 func show_lift(index:int)->void:

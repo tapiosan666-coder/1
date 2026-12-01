@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cldvo7cu0hyhh"
-path="res://.godot/imported/fixture_v25_magazine_magazine-sign.png-d5655922507f603c8fbce361d0ed75d2.ctex"
+path.bptc="res://.godot/imported/fixture_v25_magazine_magazine-sign.png-d5655922507f603c8fbce361d0ed75d2.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b60b5f085d33a3a3f19d8bd51f792455"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/v25/models/fixture_v25_magazine_magazine-sign.png"
-dest_files=["res://.godot/imported/fixture_v25_magazine_magazine-sign.png-d5655922507f603c8fbce361d0ed75d2.ctex"]
+dest_files=["res://.godot/imported/fixture_v25_magazine_magazine-sign.png-d5655922507f603c8fbce361d0ed75d2.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

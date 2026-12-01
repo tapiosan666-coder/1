@@ -4,6 +4,9 @@ var font:Font
 var manifest:Dictionary
 var mats:Dictionary={}
 var hud:Label
+var identity_game
+var field_kit
+var venues
 var mall_presentation: Node
 var frame_times:Array=[]
 var results:Dictionary={}
@@ -105,7 +108,12 @@ func load_geometry(path:String)->Dictionary:
  return head
 func _ready()->void:
  if FileAccess.file_exists("res://assets/v30/world/index.json")and not OS.get_cmdline_user_args().has("--rebuild-world")and mode!="authoring-bake-v30":
-  var runtime=load("res://world_stream_v30.gd").new();add_child(runtime);await runtime.boot(self);return
+  var runtime=load("res://world_stream_v30.gd").new()
+  add_child(runtime)
+  await runtime.boot(self)
+  if player != null and ui != null and not results.get("startup_failed", false):
+   install_v39()
+  return
  load("res://asset_cache_v24.gd").reset()
  start_usec=Time.get_ticks_usec()
  for required:String in ["base-b","base-site","fitout","art","architecture"]:
@@ -415,7 +423,7 @@ func _process(dt:float)->void:
    hud.text = "FIND YOURSELF  v37\n位置 %.1f / %.2f / %.1f m   FPS %.1f\n%s" % [player.position.x, player.position.y, player.position.z, Engine.get_frames_per_second(), "ESCALATOR " + player.belt_id if player.belt_id != "" else ""]
    if notice_seconds > 0.0:
     hud.text += "\n" + interaction_notice
- if developer_mode() and mode=="interactive" and ui.overlay=="":
+ if developer_mode() and mode=="interactive" and ui.overlay=="" and (identity_game == null or not identity_game.active):
   if Input.is_physical_key_pressed(KEY_1):player.position=Vector3(-3,.08,28.3)
   if Input.is_physical_key_pressed(KEY_2):player.position=Vector3(-3,5.605,28.3)
   if Input.is_physical_key_pressed(KEY_3):player.position=Vector3(-3,10.955,28.3)
@@ -430,6 +438,31 @@ func setup_presentation() -> void:
  var room_sound: Node = load("res://mall_sound_v35.gd").new()
  add_child(room_sound)
  room_sound.setup(self)
+
+func install_v39() -> void:
+ identity_game = load("res://gameplay_v39.gd").new()
+ identity_game.name = "IdentityGame"
+ add_child(identity_game)
+ identity_game.setup(self)
+ field_kit = load("res://field_kit_v39.gd").new()
+ add_child(field_kit)
+ field_kit.setup(self, identity_game)
+ venues = load("res://mall_venues_v39.gd").new()
+ add_child(venues)
+ venues.setup(self)
+ var lighting = load("res://light_zones_v39.gd").new()
+ add_child(lighting)
+ lighting.setup(self)
+ var acoustics=load("res://mall_acoustics_v39.gd").new()
+ add_child(acoustics)
+ acoustics.setup(self)
+ results["identity_game_available"]=identity_game.ready_game
+ var architecture = load("res://architecture_v39.gd").new()
+ add_child(architecture)
+ architecture.setup(self)
+ var retail = load("res://retail_v39.gd").new()
+ add_child(retail)
+ retail.setup(self)
 
 func build_environment()->void:
  var world=WorldEnvironment.new();var env=Environment.new();world.environment=env

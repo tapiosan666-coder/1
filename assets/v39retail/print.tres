@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/v39retail/tenant_print.gdshader" id="1_sakcu"]
+[ext_resource type="Texture2D" path="res://assets/v39retail/tenant-map.res" id="2_p2658"]
+[ext_resource type="Texture2D" path="res://assets/v39retail/print-texture.res" id="3_ctjtk"]
+[ext_resource type="Texture2D" path="res://assets/v39retail/brand-texture.res" id="4_u61f7"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_sakcu")
+shader_parameter/editions = ExtResource("3_ctjtk")
+shader_parameter/mastheads = ExtResource("4_u61f7")
+shader_parameter/addresses = ExtResource("2_p2658")

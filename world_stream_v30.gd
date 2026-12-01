@@ -40,6 +40,7 @@ var travel_history: Array = []
 var staged_floor_sync := false
 var camera_shots: Array = []
 var signs_stream
+var sun_cover: Node
 var mall_art_v35: Node
 var exterior_positions: Array[Vector3] = []
 var exterior_loaded := false
@@ -148,7 +149,9 @@ func install(d:Dictionary,scene:PackedScene)->void:
   if game.has_node("V31_Sales"):game.get_node("V31_Sales").clean_old_bookstock(n)
   if game.has_node("V32_Architecture"):game.get_node("V32_Architecture").apply_chunk(n) 
  if prepared and game.has_node("V32_Architecture"):game.get_node("V32_Architecture").apply_chunk(n)
- if d.tier=="interior":apply_stock_ranges(n)
+ if d.tier=="interior":
+  apply_stock_ranges(n)
+  if sun_cover!=null:sun_cover.prepare(n)
  stats.loads+=1;stats.max_resident_zones=maxi(stats.max_resident_zones,active.size())
 # Tiny goods resolve to only a few pixels at mall distances. Keep full-size
 # racks, brands, shells and all collision live; only trim the distant stock.
@@ -284,6 +287,28 @@ func process_zone_queue(queue: Array, point: Vector3, deadline_usec: int) -> boo
   work += 1
  return true
 
+# First occupants need the complete shell and floor, plus the sales area they can
+# actually see. Schedule distant or other-storey goods in their usual queues.
+func arrival_zones(point: Vector3, facing: Vector3, needed: Array) -> Array:
+ var first: Array = []
+ var level := 0
+ if point.y < -1.: level = -1
+ elif point.y > 15.4: level = 3
+ elif point.y > 9.8: level = 2
+ elif point.y > 4.5: level = 1
+ for d: Dictionary in needed:
+  if d.tier != "interior":
+   first.append(d)
+   continue
+  var distance2 := tile_distance_squared(d, point)
+  var centre := Vector3((float(d.x)+.5)*TILE_SIZE_M,point.y,(float(d.z)+.5)*TILE_SIZE_M)
+  var forward_distance := (centre - point).dot(facing)
+  if int(d.level)==level and (distance2 <= 26.*26. or (forward_distance > 0. and distance2 <= 64.*64.)):
+   first.append(d)
+  elif absi(int(d.level)-level)==1 and forward_distance > 0. and distance2 <= 26.*26.:
+   first.append(d)
+ return first
+
 func install_initial(point: Vector3) -> bool:
  ensure_local_systems(point)
  var needed := needed_zones(point)
@@ -293,19 +318,12 @@ func install_initial(point: Vector3) -> bool:
  stats.initial_install_max_ms = 0.0
  stats.initial_install_budget_ms = 8.0
  stats.initial_loader = "Prepared collision and architectural shell, near/facing displays before first view; remote interior cells join the normal streaming queue."
- DisplayServer.window_set_title("FIND YOURSELF v38 読込 0 / %d" % needed.size())
+ DisplayServer.window_set_title("FIND YOURSELF v39 読込 0 / %d" % needed.size())
  var old_cap := Engine.max_fps
  Engine.max_fps = 0
  measure_initial_load = OS.get_cmdline_user_args().has("--startup-profile")
- var at_start: Array = []
  var facing: Vector3 = -game.player.global_transform.basis.z
- for d: Dictionary in needed:
-  var centre:=Vector3((float(d.x)+.5)*TILE_SIZE_M,point.y,(float(d.z)+.5)*TILE_SIZE_M)
-  var near_distance:=tile_distance_squared(d,point)
-  # Keep every structural shell, sign and support. Behind the spawn, and
-  # across storeys, only the remote movable merchandise can be deferred.
-  var far_inside:bool=d.tier=="interior" and near_distance>42.*42. and (int(d.level)!=0 or (centre-point).dot(facing)<-TILE_SIZE_M*.72)
-  if not far_inside:at_start.append(d)
+ var at_start := arrival_zones(point, facing, needed)
  stats.initial_deferred_merchandise=needed.size()-at_start.size()
  needed=at_start
  for d: Dictionary in needed:
@@ -313,12 +331,12 @@ func install_initial(point: Vector3) -> bool:
   if not install_sync(d):
    Engine.max_fps = old_cap
    push_error("マップデータを読み込めません。完全なZIPを新しいフォルダへ展開してください。")
-   game.results = {"version": "v38", "startup_failed": true, "zone": d.id}
+   game.results = {"version": "v39", "startup_failed": true, "zone": d.id}
    return false
   stats.initial_install_max_ms = maxf(stats.initial_install_max_ms, (Time.get_ticks_usec()-start)/1000.)
   completed += 1
   if Time.get_ticks_usec() - last_yield >= 8000:
-   DisplayServer.window_set_title("FIND YOURSELF v38 読込 %d / %d" % [completed, needed.size()])
+   DisplayServer.window_set_title("FIND YOURSELF v39 読込 %d / %d" % [completed, needed.size()])
    await get_tree().process_frame
    last_yield = Time.get_ticks_usec()
  Engine.max_fps = old_cap
@@ -403,7 +421,10 @@ func schedule() -> void:
  if signs_stream != null:
   signs_stream.retire_far(point)
  if is_instance_valid(mall_art_v35):
-  mall_art_v35.update_near()
+  # The C promenade has no frame callback of its own. All other modules
+  # independently budget their refresh; repeating it here stalls traversal.
+  var promenade:Node=mall_art_v35.get_node_or_null("V35_C_Promenade")
+  if promenade!=null:promenade.update_near()
 
 func is_traveling() -> bool:
  return not travel.is_empty()
@@ -416,16 +437,19 @@ func request_travel(index: int) -> void:
  if game.player.position.distance_to(point) < 1.0:
   game.apply_interactive_camera_pose(shot)
   return
- var needed := needed_zones(point)
+ var look: Vector3 = game.v3(shot.look) - (point + Vector3.UP*1.65)
+ look.y = 0.
+ var all_zones := needed_zones(point)
+ var needed := arrival_zones(point, look.normalized(), all_zones)
  var sales = game.get_node("V31_Sales")
  travel = {
-  "wing": ["A館", "B館", "C館"][index], "point": point, "shot": shot,
+  "wing": ["A館", "B館", "C館"][index], "point": point, "shot": shot, "facing": look.normalized(), "deferred_goods": all_zones.size()-needed.size(),
   "started": Time.get_ticks_usec(), "queue": needed.duplicate(), "needed": needed,
   "player_physics": game.player.is_physics_processing(), "player_input": game.player.input_enabled,
   "elevator_physics": game.elevators.is_physics_processing(), "sales_process": sales.is_processing(),
   "local_ready": false, "local_ms": 0.0, "zones_ms": 0.0, "sales_prepare_ms": 0.0, "crowd_prepare_ms": 0.0,
   "max_slice_ms": 0.0, "sales_ready": false, "customers_ready": false,
-  "paused_source_render": available_async(), "original_3d_state": get_viewport().disable_3d
+  "paused_source_render": RenderingServer.is_render_loop_enabled() and DisplayServer.get_name() != "headless", "original_3d_state": get_viewport().disable_3d
  }
  # The player is paused during transfer. Rendering the source wing competes
  # with the deferred resource queue, and recent 2D FPS is not a valid 3D load estimate.
@@ -505,6 +529,7 @@ func complete_travel() -> void:
  travel_history.append({
   "wing": progress.wing,
   "loaded_chunks_at_handover": progress.needed.size(),
+  "deferred_merchandise": progress.deferred_goods,
   "prepare_ms": (Time.get_ticks_usec() - token) / 1000.0,
   "local_system_ms": progress.local_ms,
   "zone_queue_main_thread_ms": progress.zones_ms,
@@ -555,7 +580,7 @@ func progress_travel() -> void:
   var sales = game.get_node("V31_Sales")
   if not travel.sales_ready:
    phase_start = Time.get_ticks_usec()
-   travel.sales_ready = not sales.has_method("prepare_near") or sales.prepare_near(point, begin + FRAME_BUDGET_USEC)
+   travel.sales_ready = not sales.has_method("prepare_near") or sales.prepare_arrival(point, travel.facing, begin + FRAME_BUDGET_USEC)
    travel.sales_prepare_ms += (Time.get_ticks_usec() - phase_start) / 1000.0
   if travel.sales_ready and not travel.customers_ready:
    phase_start = Time.get_ticks_usec()
@@ -582,7 +607,7 @@ func _process(dt: float) -> void:
   elapsed = 0.0
   # Keep draining reads and retirements on each frame. A stationary player
   # already has exactly the same position-dependent candidate list.
-  if retry_zone_schedule or point != last_scheduled_position:
+  if retry_zone_schedule or not last_scheduled_position.is_finite() or point.distance_squared_to(last_scheduled_position) >= 2.25 or absf(point.y-last_scheduled_position.y) >= .45:
    schedule()
  var deadline_usec := Time.get_ticks_usec() + FRAME_BUDGET_USEC
  if not process_zone_queue(view_queue, point, deadline_usec):
@@ -639,6 +664,9 @@ func boot(g)->void:
  g.manifest=context.manifest;g.font=load("res://assets/NotoSansCJKjp-Regular.otf");g.retail_v18_plan=g.read_json("res://source/v19/retail-plan.json") # Full legacy product plan remains available on demand through read_json, not decoded for baked-runtime startup.
  profile_mark("metadata_and_retail_plan")
  g.build_environment()
+ sun_cover=load("res://sun_cover_v39.gd").new()
+ add_child(sun_cover)
+ sun_cover.setup(g)
  # Apply the selected renderer profile before creating the thousands of first-view
  # geometry instances, so driver preparation sees the actual MSAA/effect settings.
  var display_settings = load("res://settings_v7.gd").new()
@@ -675,7 +703,7 @@ func boot(g)->void:
  signs_stream=load("res://signs_stream_v34.gd").new();g.add_child(signs_stream);signs_stream.setup(g)
  for chunk in active.values():signs_stream.clean_chunk(chunk)
  profile_mark("ES_finish_and_signs")
- var sales=load("res://sales_v34.gd").new();g.add_child(sales);sales.setup(g)
+ var sales=load("res://sales_v39.gd").new();g.add_child(sales);sales.setup(g)
  profile_mark("sales_stock_and_retirement")
  for row: Dictionary in g.read_json("res://source/v32/C-exterior.json").entries:
   exterior_positions.append(g.v3(row.p))
@@ -697,12 +725,12 @@ func boot(g)->void:
  profile_mark("exterior_and_UI")
  await get_tree().physics_frame;await get_tree().physics_frame
  g.player.set_physics_process(true);g.player.input_enabled=g.mode=="interactive";stream_ready=true;g.shoppers_v18.update_near()
- get_viewport().disable_3d=false;game.show();RenderingServer.set_render_loop_enabled(initial_render_loop_was_enabled);DisplayServer.window_set_title("FIND YOURSELF v38 独立検証")
+ get_viewport().disable_3d=false;game.show();RenderingServer.set_render_loop_enabled(initial_render_loop_was_enabled);DisplayServer.window_set_title("FIND YOURSELF v39 独立検証")
  profile_mark("physics_sync_and_nearby_NPC")
  stats.initial_wayfinding_resident = signs_stream.active_mounts.size()
  stats.available_wayfinding_signs = signs_stream.definitions.size()
  stats.C_canopies_deferred_at_boot = not exterior_loaded
- g.results={"version":"v38","streaming":true,"all_building_layers":15,"stores":480,"NPC_records":43,"startup_ms":(Time.get_ticks_usec()-begin)/1000.,"adapter":RenderingServer.get_video_adapter_name(),"renderer":RenderingServer.get_current_rendering_method(),"main_game_loaded":false,"Windows_GPU_tested":false};g.results.ES_models_at_start=g.animator.banks.size();g.results.ES_definitions=g.animator.definitions.size();g.results.startup_profile=profile_spans;g.results.startup_zone_stats=stats.duplicate();print("V30_STREAM_READY ",JSON.stringify(g.results)," ",JSON.stringify(resident_counts()))
+ g.results={"version":"v39","streaming":true,"all_building_layers":15,"stores":480,"NPC_records":43,"startup_ms":(Time.get_ticks_usec()-begin)/1000.,"adapter":RenderingServer.get_video_adapter_name(),"renderer":RenderingServer.get_current_rendering_method(),"main_game_loaded":false,"Windows_GPU_tested":false};g.results.ES_models_at_start=g.animator.banks.size();g.results.ES_definitions=g.animator.definitions.size();g.results.startup_profile=profile_spans;g.results.startup_zone_stats=stats.duplicate();print("V30_STREAM_READY ",JSON.stringify(g.results)," ",JSON.stringify(resident_counts()))
 
 func _exit_tree() -> void:
  stream_ready = false

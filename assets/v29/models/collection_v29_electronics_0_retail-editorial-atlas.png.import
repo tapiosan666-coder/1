@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dkab8gd6jbkia"
-path="res://.godot/imported/collection_v29_electronics_0_retail-editorial-atlas.png-9c19b32ad3e5f85dc3fca23dee9bda1c.ctex"
+path.bptc="res://.godot/imported/collection_v29_electronics_0_retail-editorial-atlas.png-9c19b32ad3e5f85dc3fca23dee9bda1c.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "534353b1d009315c7d8b0e74158a6868"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/v29/models/collection_v29_electronics_0_retail-editorial-atlas.png"
-dest_files=["res://.godot/imported/collection_v29_electronics_0_retail-editorial-atlas.png-9c19b32ad3e5f85dc3fca23dee9bda1c.ctex"]
+dest_files=["res://.godot/imported/collection_v29_electronics_0_retail-editorial-atlas.png-9c19b32ad3e5f85dc3fca23dee9bda1c.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

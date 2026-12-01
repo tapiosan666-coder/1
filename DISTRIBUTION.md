@@ -1,5 +1,5 @@
-# FIND YOURSELF v38 の起動方法
+# FIND YOURSELF v39 の起動
 
-Windows版はZIPを「すべて展開」して FIND_YOURSELF.exe を開きます。MallData と FIND_YOURSELF.pck はEXEと同じ場所に置いてください。
+Windows用は全体を展開し、FIND_YOURSELF.exe を開きます。隣の MallData と FIND_YOURSELF.pck がゲームデータです。
 
-編集用はGodot 4.6.3で project.godot を開き、インポート後にF5を押します。操作と見どころは README.md、今回の制作データと再生成の手順は authoring/v38/README.md にあります。
+Godotプロジェクト用は全体を新しいフォルダに展開し、Godot 4.6.3で project.godot を選びます。初回インポートが終わり次第、F5で通常版が起動します。操作と最初の目的は README.md にあります。

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bgm724n1hso5l"
-path="res://.godot/imported/sku_v23_book_1_book-spines-original.png-de1835eac2046b3cfb24e423473c114f.ctex"
+path.bptc="res://.godot/imported/sku_v23_book_1_book-spines-original.png-de1835eac2046b3cfb24e423473c114f.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "9dac12e4c053fef79eb9a99314995261"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/v23/models/sku_v23_book_1_book-spines-original.png"
-dest_files=["res://.godot/imported/sku_v23_book_1_book-spines-original.png-de1835eac2046b3cfb24e423473c114f.ctex"]
+dest_files=["res://.godot/imported/sku_v23_book_1_book-spines-original.png-de1835eac2046b3cfb24e423473c114f.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

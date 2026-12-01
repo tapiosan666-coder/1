@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://t5dkoxix1vl8"
-path="res://.godot/imported/strawberry_chocolate_cake_strawberry_chocolate_cake_diff_1k.jpg-a0623a94f6d8d63070abf87f29b3409e.ctex"
+path.bptc="res://.godot/imported/strawberry_chocolate_cake_strawberry_chocolate_cake_diff_1k.jpg-a0623a94f6d8d63070abf87f29b3409e.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "8937d73d7d6def85326bb60be3858c02"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/v38/models/strawberry_chocolate_cake_strawberry_chocolate_cake_diff_1k.jpg"
-dest_files=["res://.godot/imported/strawberry_chocolate_cake_strawberry_chocolate_cake_diff_1k.jpg-a0623a94f6d8d63070abf87f29b3409e.ctex"]
+dest_files=["res://.godot/imported/strawberry_chocolate_cake_strawberry_chocolate_cake_diff_1k.jpg-a0623a94f6d8d63070abf87f29b3409e.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

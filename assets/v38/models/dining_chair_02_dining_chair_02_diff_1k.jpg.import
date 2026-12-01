@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dcm7rwydnbnlg"
-path="res://.godot/imported/dining_chair_02_dining_chair_02_diff_1k.jpg-cf05c26dcb3647815b24665d49500105.ctex"
+path.bptc="res://.godot/imported/dining_chair_02_dining_chair_02_diff_1k.jpg-cf05c26dcb3647815b24665d49500105.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "67c0ca4ca38f7b1dd88c3471e8b73fc4"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/v38/models/dining_chair_02_dining_chair_02_diff_1k.jpg"
-dest_files=["res://.godot/imported/dining_chair_02_dining_chair_02_diff_1k.jpg-cf05c26dcb3647815b24665d49500105.ctex"]
+dest_files=["res://.godot/imported/dining_chair_02_dining_chair_02_diff_1k.jpg-cf05c26dcb3647815b24665d49500105.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

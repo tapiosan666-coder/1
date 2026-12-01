@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dc54obqy4n2d3"
-path="res://.godot/imported/commons_v25_info_housing_wood-oak.png-f9477f435426e14ab388a54ae75def36.ctex"
+path.bptc="res://.godot/imported/commons_v25_info_housing_wood-oak.png-f9477f435426e14ab388a54ae75def36.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "fda78a5598cf8243ff668d9d74adc6af"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/v25/models/commons_v25_info_housing_wood-oak.png"
-dest_files=["res://.godot/imported/commons_v25_info_housing_wood-oak.png-f9477f435426e14ab388a54ae75def36.ctex"]
+dest_files=["res://.godot/imported/commons_v25_info_housing_wood-oak.png-f9477f435426e14ab388a54ae75def36.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

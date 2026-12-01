@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ggrbbwtusidw"
-path="res://.godot/imported/american_football_american_football_diff_1k.jpg-95160ce261ed33a5167daa93fe45586d.ctex"
+path.bptc="res://.godot/imported/american_football_american_football_diff_1k.jpg-95160ce261ed33a5167daa93fe45586d.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "0468b82da4aaa9c823e99847ae1aba73"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/v38/models/american_football_american_football_diff_1k.jpg"
-dest_files=["res://.godot/imported/american_football_american_football_diff_1k.jpg-95160ce261ed33a5167daa93fe45586d.ctex"]
+dest_files=["res://.godot/imported/american_football_american_football_diff_1k.jpg-95160ce261ed33a5167daa93fe45586d.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

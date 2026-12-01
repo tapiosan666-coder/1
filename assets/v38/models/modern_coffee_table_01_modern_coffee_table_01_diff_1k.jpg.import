@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b0vumo0c5fgvw"
-path="res://.godot/imported/modern_coffee_table_01_modern_coffee_table_01_diff_1k.jpg-02f21212864796f7a89bf96853b93ab1.ctex"
+path.bptc="res://.godot/imported/modern_coffee_table_01_modern_coffee_table_01_diff_1k.jpg-02f21212864796f7a89bf96853b93ab1.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ec9b5bf89a31f154a97aa5006cab220c"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/v38/models/modern_coffee_table_01_modern_coffee_table_01_diff_1k.jpg"
-dest_files=["res://.godot/imported/modern_coffee_table_01_modern_coffee_table_01_diff_1k.jpg-02f21212864796f7a89bf96853b93ab1.ctex"]
+dest_files=["res://.godot/imported/modern_coffee_table_01_modern_coffee_table_01_diff_1k.jpg-02f21212864796f7a89bf96853b93ab1.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

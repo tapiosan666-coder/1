@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://de544pqgtmcm7"
-path="res://.godot/imported/orienne_junior_0_0.png-7b8dd1dbf24cdc1ca6e8d0ee014542f0.ctex"
+path.bptc="res://.godot/imported/orienne_junior_0_0.png-7b8dd1dbf24cdc1ca6e8d0ee014542f0.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e83e92a3d30be17e9a92f40b6116a2aa"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/v36/models/orienne_junior_0_0.png"
-dest_files=["res://.godot/imported/orienne_junior_0_0.png-7b8dd1dbf24cdc1ca6e8d0ee014542f0.ctex"]
+dest_files=["res://.godot/imported/orienne_junior_0_0.png-7b8dd1dbf24cdc1ca6e8d0ee014542f0.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

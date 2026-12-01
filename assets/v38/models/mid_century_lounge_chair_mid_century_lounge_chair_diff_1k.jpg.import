@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bpgsea1bwm0x6"
-path="res://.godot/imported/mid_century_lounge_chair_mid_century_lounge_chair_diff_1k.jpg-563f8e9cbb13cd0356ddf0b70936467b.ctex"
+path.bptc="res://.godot/imported/mid_century_lounge_chair_mid_century_lounge_chair_diff_1k.jpg-563f8e9cbb13cd0356ddf0b70936467b.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "669fddc9b1289d4fc69715ff8b611750"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/v38/models/mid_century_lounge_chair_mid_century_lounge_chair_diff_1k.jpg"
-dest_files=["res://.godot/imported/mid_century_lounge_chair_mid_century_lounge_chair_diff_1k.jpg-563f8e9cbb13cd0356ddf0b70936467b.ctex"]
+dest_files=["res://.godot/imported/mid_century_lounge_chair_mid_century_lounge_chair_diff_1k.jpg-563f8e9cbb13cd0356ddf0b70936467b.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

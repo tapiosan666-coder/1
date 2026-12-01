@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://binnrhq3hfuwc"
-path="res://.godot/imported/wooden_bowl_01_wooden_bowl_01_diff_1k.jpg-41ba8c21f8947097249d5e2f50b3a9fb.ctex"
+path.bptc="res://.godot/imported/wooden_bowl_01_wooden_bowl_01_diff_1k.jpg-41ba8c21f8947097249d5e2f50b3a9fb.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e47824a5584ca5fdecc2562b037262a7"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/v38/models/wooden_bowl_01_wooden_bowl_01_diff_1k.jpg"
-dest_files=["res://.godot/imported/wooden_bowl_01_wooden_bowl_01_diff_1k.jpg-41ba8c21f8947097249d5e2f50b3a9fb.ctex"]
+dest_files=["res://.godot/imported/wooden_bowl_01_wooden_bowl_01_diff_1k.jpg-41ba8c21f8947097249d5e2f50b3a9fb.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

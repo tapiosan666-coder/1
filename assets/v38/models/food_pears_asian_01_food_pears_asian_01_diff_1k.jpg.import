@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dc2gdk1awmwa0"
-path="res://.godot/imported/food_pears_asian_01_food_pears_asian_01_diff_1k.jpg-42546c266d57bf8219af234fc6d8eeff.ctex"
+path.bptc="res://.godot/imported/food_pears_asian_01_food_pears_asian_01_diff_1k.jpg-42546c266d57bf8219af234fc6d8eeff.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ccf3467a99bbe94a2578533c525092b3"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/v38/models/food_pears_asian_01_food_pears_asian_01_diff_1k.jpg"
-dest_files=["res://.godot/imported/food_pears_asian_01_food_pears_asian_01_diff_1k.jpg-42546c266d57bf8219af234fc6d8eeff.ctex"]
+dest_files=["res://.godot/imported/food_pears_asian_01_food_pears_asian_01_diff_1k.jpg-42546c266d57bf8219af234fc6d8eeff.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

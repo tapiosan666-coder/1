@@ -1,5 +1,7 @@
 extends CharacterBody3D
 var camera:Camera3D
+var look_sensitivity:=1.0
+var inverted_y:=false
 var input_enabled:bool=true
 var auto_target:Vector3
 var auto_active:bool=false
@@ -11,6 +13,14 @@ var recovery_time:=0.
 var previous:Vector3
 var ticks:int=0
 var landed:bool=false
+var hunt_jump_queued := false
+var used_air_jump := false
+var hunt_jump_enabled := false
+var hunt_air_jump := false
+var hunt_sprint_scale := 1.0
+var hunt_cart_scale := 1.0
+var hunt_cart_blocks := false
+var hunt_boost := Vector3.ZERO
 var escalators:Array=[]
 var belt_enabled:bool=true
 var belt_id:String=""
@@ -27,14 +37,18 @@ func _ready()->void:
  camera=Camera3D.new();camera.position.y=1.65;camera.fov=75;camera.near=.08;camera.far=800
  add_child(camera);camera.current=true
 func reset_motion_state()->void:
- walk_intent_velocity=Vector3.ZERO;velocity=Vector3.ZERO;auto_active=false;belt_id=""
+ walk_intent_velocity=Vector3.ZERO;velocity=Vector3.ZERO;auto_active=false;belt_id="";hunt_jump_queued=false;used_air_jump=false
 func _unhandled_input(e:InputEvent)->void:
  if not input_enabled:return
+ if hunt_jump_enabled and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_SPACE:
+  hunt_jump_queued = true
  if e is InputEventMouseButton and e.pressed:Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
  if e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE:Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
  if e is InputEventMouseMotion and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
   # Keep the same angular response in physical pixels at every resolution.
-  rotate_y(-e.screen_relative.x*.0022);camera.rotation.x=clamp(camera.rotation.x-e.screen_relative.y*.0022,-1.4,1.4)
+  var factor:=.0022*look_sensitivity
+  rotate_y(-e.screen_relative.x*factor)
+  camera.rotation.x=clampf(camera.rotation.x+e.screen_relative.y*factor*(1. if inverted_y else -1.),-1.4,1.4)
 func _physics_process(dt:float)->void:
  if global_position.distance_to(previous)>1.:walk_intent_velocity=Vector3.ZERO
  previous=global_position;ticks+=1
@@ -62,10 +76,13 @@ func _physics_process(dt:float)->void:
  elif input_enabled:
   var x=float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A))
   var z=float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W))
-  var wanted:Vector3=global_basis*Vector3(x,0,z).normalized()*(7.0 if Input.is_physical_key_pressed(KEY_SHIFT) else 4.3)
+  var wanted:Vector3=global_basis*Vector3(x,0,z).normalized()*(7.0*hunt_sprint_scale if Input.is_physical_key_pressed(KEY_SHIFT) else 4.3)*hunt_cart_scale
   walk_intent_velocity=walk_intent_velocity.move_toward(wanted,(16. if wanted.length()<walk_intent_velocity.length()else 12.)*dt)
   motion=walk_intent_velocity
  if auto_active or not input_enabled:walk_intent_velocity=Vector3.ZERO
+ if input_enabled and not auto_active and hunt_jump_enabled:
+  if hunt_boost!=Vector3.ZERO:motion=hunt_boost
+  elif hunt_cart_blocks and motion.dot(-global_basis.z)>0.:motion=Vector3.ZERO
  velocity.x=motion.x;velocity.z=motion.z
  velocity.y=-1.0 if is_on_floor() else max(velocity.y-20*dt,-30)
  # Conveyor follows an actual collidable inclined support, not teleportation.
@@ -96,6 +113,15 @@ func _physics_process(dt:float)->void:
    var down=KinematicCollision3D.new();var next=raised;next.origin+=flat_motion
    if test_move(next,Vector3.DOWN*.25,down) and down.get_normal().dot(Vector3.UP)>.75:
     move_and_collide(Vector3.UP*.22)
+ if is_on_floor():
+  used_air_jump = false
+ if hunt_jump_queued and input_enabled and hunt_jump_enabled and not auto_active and not on_es_support:
+  if is_on_floor():
+   velocity.y = 7.0
+  elif hunt_air_jump and not used_air_jump:
+   velocity.y = 7.0
+   used_air_jump = true
+ hunt_jump_queued = false
  move_and_slide()
  # Godot skips automatic floor snap while projected velocity points up.
  # The handrail and guard collisions still govern position; snap only checks

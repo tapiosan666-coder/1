@@ -14,6 +14,16 @@ var elapsed:float=0.
 func setup(g)->void:
  game=g;name="V30_Streamed_Shoppers";data=g.read_json("res://source/v19/shoppers.json");game.player.collision_mask|=4
  if OS.get_cmdline_user_args().has("--shoppers-off"):enabled=false
+ var speech:=preload("res://shopper_speech_v39.gd").new()
+ add_child(speech)
+ speech.setup(self,g.font)
+func active_actor(id:String)->CharacterBody3D:
+ if enabled and not staged.has(id):
+  for actor in actors:
+   if is_instance_valid(actor) and actor.enabled and str(actor.record.id)==id:
+    return actor
+ return null
+
 func state_of(a)->Dictionary:
  var row:Dictionary={"p":[a.position.x,a.position.y,a.position.z],"yaw":a.rotation.y,"clock":a.clock,"point_index":a.point_index}
  for key:String in ["seat_phase","browse_phase","gait_phase","motion_weight","speed_current","activity_time"]:row[key]=a.get(key)

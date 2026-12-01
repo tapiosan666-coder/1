@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://wqahr8inlpx8"
-path="res://.godot/imported/food_lime_01_food_lime_01_diff_1k.jpg-bb7bc4583b615d553c59e1ad3c7e62ed.ctex"
+path.bptc="res://.godot/imported/food_lime_01_food_lime_01_diff_1k.jpg-bb7bc4583b615d553c59e1ad3c7e62ed.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "713e2e5c0632e4a9e6ce89f5995946be"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/v38/models/food_lime_01_food_lime_01_diff_1k.jpg"
-dest_files=["res://.godot/imported/food_lime_01_food_lime_01_diff_1k.jpg-bb7bc4583b615d553c59e1ad3c7e62ed.ctex"]
+dest_files=["res://.godot/imported/food_lime_01_food_lime_01_diff_1k.jpg-bb7bc4583b615d553c59e1ad3c7e62ed.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

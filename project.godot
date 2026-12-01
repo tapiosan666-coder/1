@@ -1,7 +1,7 @@
-; Independent validation project. Does not load FIND YOURSELF game scenes or saves.
+; Standalone game candidate; original scenes and save directory are preserved.
 config_version=5
 [application]
-config/name="FIND YOURSELF - v38"
+config/name="FIND YOURSELF - v39"
 run/main_scene="res://main.tscn"
 run/max_fps=144
 config/features=PackedStringArray("4.6", "Forward Plus")

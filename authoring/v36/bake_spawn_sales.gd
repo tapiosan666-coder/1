@@ -61,7 +61,7 @@ func add_hash(d:Dictionary,path:String)->void:
  if FileAccess.file_exists(path) and not d.has(path):
   d[path]=FileAccess.get_sha256(path)
 
-func input_files(root_node:Node,store:Dictionary,studio:Dictionary)->Dictionary:
+func input_files(root_node:Node,store:Dictionary,studio:Dictionary,models:Dictionary)->Dictionary:
  var files:Dictionary={}
  for body in root_node.find_children("*","StaticBody3D",true,false):
   var f: Dictionary=body.get_meta("v31_fixture")
@@ -72,7 +72,9 @@ func input_files(root_node:Node,store:Dictionary,studio:Dictionary)->Dictionary:
    var model=("res://assets/v10/"+asset+".glb").simplify_path()
    var config:=ConfigFile.new()
    if config.load(model+".import")==OK:
-    add_hash(files,str(config.get_value("remap","path","")))
+    var imported:=str(config.get_value("remap","path",""))
+    add_hash(files,imported)
+    models[imported]={"model":model,"source_sha256":FileAccess.get_sha256(model),"settings_sha256":preload("res://prepared_sales_v36.gd").import_settings_signature(model)}
   else:
    var key=("v32-kits-r5|"+asset+"|"+str(store.category)+"|"+str(store.get("v32_style",0))).sha256_text()
    add_hash(files,"res://assets/v32/kits/"+key+".scn")
@@ -124,9 +126,10 @@ func generate()->void:
   var res=FileAccess.open(path,FileAccess.READ)
   rows[id]={"bytes":res.get_length(),"source":first,"saved":second,"report":sales.report.loaded_stores[id],"file":path}
   var store:Dictionary=source_by_id[id]
-  var files:=input_files(original,store,sales.studio_refits)
+  var models:Dictionary={}
+  var files:=input_files(original,store,sales.studio_refits,models)
   add_hash(files,path)
-  stores[id]={"layout_signature":preload("res://prepared_sales_v36.gd").layout_signature(sales,store),"file":path,"files":files,"report":sales.report.loaded_stores[id]}
+  stores[id]={"model_inputs":models,"layout_signature":preload("res://prepared_sales_v36.gd").layout_signature(sales,store),"file":path,"files":files,"report":sales.report.loaded_stores[id]}
   if first!=second:failures.append([id,"digest",first,second])
   print("BAKED_SALES ",id," ",rows[id].bytes," digest ",first==second)
   res.close()

@@ -35,13 +35,29 @@ static func layout_signature(sales: Node, store: Dictionary) -> String:
 			fitted.append([fixture.id,model,sales.stock_counts.get(model,0)])
 	return JSON.stringify([store,fitted,sales.floor_heights.get(store.id,0.0)]).sha256_text()
 
-func files_match(files: Dictionary) -> bool:
+static func import_settings_signature(source_path:String)->String:
+	var cfg:=ConfigFile.new()
+	if cfg.load(source_path+".import")!=OK or not cfg.has_section("params"):return ""
+	var options:Dictionary={}
+	for key in cfg.get_section_keys("params"):options[key]=cfg.get_value("params",key)
+	return JSON.stringify(options).sha256_text()
+
+func files_match(files: Dictionary, model_inputs:Dictionary={}) -> bool:
 	if files.is_empty():
 		return false
 	for path: String in files:
 		if not checked_files.has(path):
 			checked_files[path] = FileAccess.get_sha256(path) if FileAccess.file_exists(path) else ""
-		if checked_files[path] != files[path]:
+		var source: Dictionary = model_inputs.get(path,{})
+		if not source.is_empty() and FileAccess.file_exists(source.model):
+			# Native imports embed generated subresource IDs. Source geometry and import settings
+			# are stable across an independent editor import. Exported games retain the binary check.
+			if not checked_files.has(source.model):
+				checked_files[source.model]=FileAccess.get_sha256(source.model)
+				checked_files[str(source.model)+".settings"]=import_settings_signature(source.model)
+			if checked_files[source.model]!=source.source_sha256 or checked_files[str(source.model)+".settings"]!=source.settings_sha256:
+				return false
+		elif checked_files[path] != files[path]:
 			return false
 	return true
 
@@ -51,7 +67,7 @@ func install(sales: Node, store: Dictionary) -> bool:
 		return false
 	if layout_signature(sales,store) != entry.get("layout_signature",""):
 		return false
-	if not files_match(entry.files) or not FileAccess.file_exists(entry.file):
+	if not files_match(entry.files,entry.get("model_inputs",{})) or not FileAccess.file_exists(entry.file):
 		return false
 	var packed := ResourceLoader.load(entry.file,"PackedScene") as PackedScene
 	if packed == null or not packed.can_instantiate():

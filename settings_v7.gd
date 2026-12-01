@@ -14,13 +14,16 @@ var fps_limit: int = 144
 var vsync: bool = true
 var graphics_index: int = 0
 var sound_level: float = 0.7
+var look_sensitivity := 1.0
+var inverted_y := false
+var field_of_view := 75.0
 var config_path: String = "user://site-v7-settings.cfg"
 
 func restore() -> void:
 	var config := ConfigFile.new()
 	var path := config_path
 	if not FileAccess.file_exists(path):
-		path = OS.get_user_data_dir().get_base_dir().path_join("FIND YOURSELF - v37/site-v7-settings.cfg")
+		path = previous_settings_file("site-v7-settings.cfg")
 	if config.load(path) == OK:
 		resolution_index = clampi(int(config.get_value("display", "resolution_index", 0)), 0, RESOLUTIONS.size() - 1)
 		var cap := int(config.get_value("display", "fps_limit", 144))
@@ -28,6 +31,9 @@ func restore() -> void:
 		vsync = bool(config.get_value("display", "vsync", true))
 		graphics_index = clampi(int(config.get_value("display", "graphics_index", 0)), 0, PROFILES.size() - 1)
 		sound_level = clampf(float(config.get_value("sound", "level", 0.7)), 0.0, 1.0)
+		look_sensitivity = clampf(float(config.get_value("input","look_sensitivity",1.0)),0.35,2.5)
+		inverted_y = bool(config.get_value("input","inverted_y",false))
+		field_of_view = clampf(float(config.get_value("display","field_of_view",75.0)),60.,95.)
 	apply(false)
 
 func apply(persist: bool = true) -> void:
@@ -46,6 +52,9 @@ func apply(persist: bool = true) -> void:
 		config.set_value("display", "vsync", vsync)
 		config.set_value("display", "graphics_index", graphics_index)
 		config.set_value("sound", "level", sound_level)
+		config.set_value("input","look_sensitivity",look_sensitivity)
+		config.set_value("input","inverted_y",inverted_y)
+		config.set_value("display","field_of_view",field_of_view)
 		var result := config.save(config_path)
 		if result != OK:
 			push_warning("画面設定を保存できませんでした: %s" % error_string(result))
@@ -77,3 +86,9 @@ func snapshot() -> Dictionary:
 		"sound_level": sound_level,
 		"note": "VSync and display refresh can impose a lower real FPS"
 	}
+
+func previous_settings_file(filename:String)->String:
+	for version:String in ["v38","v37"]:
+		var previous_file:=OS.get_user_data_dir().get_base_dir().path_join("FIND YOURSELF - "+version).path_join(filename)
+		if FileAccess.file_exists(previous_file):return previous_file
+	return "user://"+filename
