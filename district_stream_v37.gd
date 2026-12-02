@@ -11,6 +11,13 @@ var greenbelt_ready:=false
 var greenbelt_requested:=false
 var game:Node3D
 var grid:Dictionary={}
+# New public spaces and tenant displays share the district request budget, queue,
+# and arrival barrier. Their roots use site coordinates; index their footprint,
+# not the scene root at (0,0,0).
+const FITOUT_CATALOG := "res://assets/v40/density/cells.json"
+var fitout_extents:Dictionary={}
+var cell_centres:Dictionary={}
+var largest_extent:=TILE*.5
 var live:Dictionary={}
 var pending:Dictionary={}
 var wanted:Dictionary={}
@@ -36,12 +43,36 @@ func setup(scene:Node3D) -> void:
 	use_worker=not adapter.is_empty()
 	var rows:Dictionary=scene.read_json("res://source/v38/cells.json")
 	for key:String in rows:
-		var p:Vector3=scene.v3(rows[key])
-		var cell:=Vector2i(floori(p.x/TILE),floori(p.z/TILE))
-		if not grid.has(cell):grid[cell]=[]
-		grid[cell].append([key,p])
+		register_cell(key,scene.v3(rows[key]))
+	for row:Array in scene.read_json(FITOUT_CATALOG):
+		var path:String=row[0]
+		register_cell(path,Vector3(row[1],row[2],row[3]))
+		fitout_extents[path]=float(row[4])
+		largest_extent=maxf(largest_extent,row[4])
+		if row.size()>5:
+			for light:Array in row[5]:
+				var source:Vector3=scene.v3(light[0])
+				register_light(source,source.direction_to(scene.v3(light[1])),Color(light[2]))
 	prepare_entrance_lights()
 	if is_instance_valid(game.player):schedule(game.player.position)
+
+func register_cell(key:String,centre:Vector3) -> void:
+	cell_centres[key]=centre
+	var tile:=Vector2i(floori(centre.x/TILE),floori(centre.z/TILE))
+	if not grid.has(tile):grid[tile]=[]
+	grid[tile].append([key,centre])
+
+func cell_scene(key:String) -> String:
+	if fitout_extents.has(key):return key
+	return DIRECTORY+key+".scn"
+
+func register_light(position_world:Vector3,aim:Vector3,tint:Color) -> void:
+	var tile:=Vector2i(floori(position_world.x/16.),floori(position_world.z/16.))
+	if not light_grid.has(tile):light_grid[tile]=[]
+	light_grid[tile].append([position_world,aim,tint])
+
+func entrance_colour(seed_value:int) -> Color:
+	return Color("#ffdfb8") if seed_value%2==0 else Color("#fff1e3")
 
 func prepare_entrance_lights() -> void:
 	for row:Dictionary in game.brand_registry.values():
@@ -49,14 +80,10 @@ func prepare_entrance_lights() -> void:
 		var p:Vector3=game.v3(row.sign_position)
 		var inward:Vector3=-Vector3(row.normal[0],0,row.normal[1]).normalized()
 		p+=inward*.88
-		var cell:=Vector2i(floori(p.x/16.),floori(p.z/16.))
-		if not light_grid.has(cell):light_grid[cell]=[]
-		light_grid[cell].append([p,inward,str(row.store_id).hash()])
+		register_light(p,Vector3.DOWN+inward*.24,entrance_colour(str(row.store_id).hash()))
 	for emitter:Array in game.read_json("res://source/v38/lighting.json"):
 		var p:=Vector3(emitter[0],emitter[1],emitter[2])
-		var cell:=Vector2i(floori(p.x/16.),floori(p.z/16.))
-		if not light_grid.has(cell):light_grid[cell]=[]
-		light_grid[cell].append([p,Vector3.ZERO,int(emitter[3])])
+		register_light(p,Vector3.DOWN,entrance_colour(int(emitter[3])))
 	for i in 4:
 		var lamp:=SpotLight3D.new()
 		lamp.visible=false
@@ -83,12 +110,14 @@ func aim_entrance_lights(point:Vector3) -> void:
 		if lamp.visible:
 			var row:Array=nearby[i]
 			lamp.position=row[0]
-			lamp.look_at(lamp.global_position+Vector3.DOWN+Vector3(row[1])*.24,Vector3.FORWARD)
-			lamp.light_color=Color("#ffdfb8") if int(row[2])%2==0 else Color("#fff1e3")
+			var aim:Vector3=row[1]
+			var up:=Vector3.RIGHT if absf(aim.normalized().dot(Vector3.FORWARD))>.99 else Vector3.FORWARD
+			lamp.look_at(lamp.global_position+aim,up)
+			lamp.light_color=row[2]
 
-func near_cell(point:Vector3,p:Vector3,limit:float,dy:float) -> bool:
-	var dx:=maxf(0.,absf(p.x-point.x)-TILE*.5)
-	var dz:=maxf(0.,absf(p.z-point.z)-TILE*.5)
+func near_cell(point:Vector3,p:Vector3,limit:float,dy:float,extent:float=TILE*.5) -> bool:
+	var dx:=maxf(0.,absf(p.x-point.x)-extent)
+	var dz:=maxf(0.,absf(p.z-point.z)-extent)
 	return absf(point.y-p.y)<dy and dx*dx+dz*dz<limit*limit
 
 func schedule(point:Vector3) -> void:
@@ -98,15 +127,15 @@ func schedule(point:Vector3) -> void:
 	queue.clear()
 	retiring.clear()
 	for key:String in live.keys():
-		var node:Node3D=live[key]
-		if not near_cell(point,node.position,RETAIN,10.8):
+		if not near_cell(point,cell_centres[key],RETAIN,10.8,fitout_extents.get(key,TILE*.5)):
 			retiring.append(key)
 	var at:=Vector2i(floori(point.x/TILE),floori(point.z/TILE))
-	for x:int in range(at.x-3,at.x+4):
-		for z:int in range(at.y-3,at.y+4):
+	var span:=ceili((RADIUS+largest_extent)/TILE)
+	for x:int in range(at.x-span,at.x+span+1):
+		for z:int in range(at.y-span,at.y+span+1):
 			for row:Array in grid.get(Vector2i(x,z),[]):
 				var p:Vector3=row[1]
-				if near_cell(point,p,RADIUS,8.2):
+				if near_cell(point,p,RADIUS,8.2,fitout_extents.get(row[0],TILE*.5)):
 					wanted[row[0]]=p
 					if not live.has(row[0]) and not pending.has(row[0]) and not missing.has(row[0]):
 						queue.append(str(row[0]))
@@ -120,11 +149,19 @@ func collect_arrival(point:Vector3) -> void:
 	arrival_point=point
 	arrival_cells.clear()
 	var origin:=Vector2i(floori(point.x/TILE),floori(point.z/TILE))
-	for x in range(origin.x-2,origin.x+3):
-		for z in range(origin.y-2,origin.y+3):
+	var span:=ceili((24.+largest_extent)/TILE)
+	for x in range(origin.x-span,origin.x+span+1):
+		for z in range(origin.y-span,origin.y+span+1):
 			for row:Array in grid.get(Vector2i(x,z),[]):
-				if near_cell(point,row[1],24.,4.5):
+				if near_cell(point,row[1],24.,4.5,fitout_extents.get(row[0],TILE*.5)):
 					arrival_cells[row[0]]=true
+	# During fast travel the old player can stay motionless until the new
+	# landing is ready. Do not let old pending tickets monopolize both slots.
+	if last.is_finite() and last.distance_to(point)>RETAIN:
+		for key:String in pending.keys():
+			if not arrival_cells.has(key):
+				Loader.abandon(cell_scene(key))
+				pending.erase(key)
 	for key:String in staged.keys():
 		if not arrival_cells.has(key):
 			staged[key].free()
@@ -153,7 +190,7 @@ func prepare_arrival(point:Vector3,deadline_usec:int) -> bool:
 	for key:String in arrival_cells:
 		if live.has(key) or staged.has(key) or missing.has(key):continue
 		if Time.get_ticks_usec()>=deadline_usec:return false
-		var path:=DIRECTORY+key+".scn"
+		var path:=cell_scene(key)
 		var packed:PackedScene
 		if pending.has(key):
 			Loader.prioritize(path)
@@ -175,7 +212,9 @@ func prepare_arrival(point:Vector3,deadline_usec:int) -> bool:
 			push_error("売場区画を開けません: "+key)
 			missing[key]=true
 	for key:String in arrival_cells:
-		if not live.has(key) and not staged.has(key):return false
+		if not live.has(key) and not staged.has(key):
+			if missing.has(key) and fitout_extents.has(key):continue
+			return false
 	return forest_ready
 
 func read_scene(path:String)->PackedScene:
@@ -210,8 +249,8 @@ func update_near() -> void:
 	# A fast-travel arrival or authoring capture must have the same occupied
 	# room and physical footprint as a player walking in normally.
 	for key:String in wanted.keys():
-		if live.has(key) or not near_cell(point,wanted[key],24.,4.5):continue
-		var path:=DIRECTORY+key+".scn"
+		if live.has(key) or not near_cell(point,wanted[key],24.,4.5,fitout_extents.get(key,TILE*.5)):continue
+		var path:=cell_scene(key)
 		var packed:PackedScene
 		if staged.has(key):pass
 		elif pending.has(key):
@@ -228,7 +267,7 @@ func tick(deadline:int=0) -> void:
 	if deadline==0:deadline=Time.get_ticks_usec()+2300
 	for key:String in pending.keys():
 		if Time.get_ticks_usec()>=deadline:return
-		var path:=DIRECTORY+key+".scn"
+		var path:=cell_scene(key)
 		var status:=Loader.status(path)
 		if status==ResourceLoader.THREAD_LOAD_IN_PROGRESS:continue
 		pending.erase(key)
@@ -241,7 +280,7 @@ func tick(deadline:int=0) -> void:
 	while not queue.is_empty() and pending.size()<2 and Time.get_ticks_usec()<deadline:
 		var key:String=queue.pop_front()
 		if live.has(key) or not wanted.has(key) or missing.has(key):continue
-		var path:=DIRECTORY+key+".scn"
+		var path:=cell_scene(key)
 		if staged.has(key):attach(key,null)
 		elif use_worker and Loader.request(path,"PackedScene")==OK:
 			pending[key]=true
@@ -272,12 +311,27 @@ func _walk_stream_step(dt:float,deadline:int)->void:
 		preload("res://stream_budget_v40.gd").record_unit(&"district_schedule",query_started)
 	if not pending.is_empty() or not queue.is_empty() or not retiring.is_empty():tick(deadline)
 
+## Inspection of the district stream for the player's current view.
+func density_status() -> Dictionary:
+	var paths:Array[String]=[]
+	var live_wanted:=0
+	var near_count:=0
+	var live_near:=0
+	for key:String in wanted:
+		if not fitout_extents.has(key):continue
+		paths.append(key)
+		if live.has(key):live_wanted+=1
+		if near_cell(last,wanted[key],24.,4.5,fitout_extents[key]):
+			near_count+=1
+			if live.has(key):live_near+=1
+	return {"wanted":paths.size(),"live_wanted":live_wanted,"near":near_count,"live_near":live_near,"paths":paths}
+
 func _exit_tree() -> void:
 	set_process(false)
 	if greenbelt_requested:Loader.abandon(FOREST)
 	for node:Node in staged.values():node.free()
 	staged.clear()
 	for key:String in pending:
-		var path:=DIRECTORY+key+".scn"
+		var path:=cell_scene(key)
 		Loader.abandon(path)
 	pending.clear()
