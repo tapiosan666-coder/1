@@ -69,23 +69,23 @@ func setup(controller,layout:Dictionary)->void:
  for key:String in areas:
   var zone:Dictionary=areas[key]
   for i in range(zone.start,zone.start+zone.count):tags[i]=key
- var data:Dictionary=mode.game.read_json("res://assets/gameplay/gait.json")
+ var data:Dictionary=mode.game.read_json("res://assets/v41/motion/gait.json")
  var img:=Image.create_from_data(data.width,data.height,false,Image.FORMAT_RGBAH,Marshalls.base64_to_raw(data.rgba_half))
  material=ShaderMaterial.new();material.shader=load("res://assets/gameplay/pedestrian.gdshader");material.set_shader_parameter("pose_palette",ImageTexture.create_from_image(img))
  disc=PlaneMesh.new();disc.size=Vector2(1.32,1.32)
  var clothes:=PackedColorArray()
- for hex in ["596d80","9b6858","668578","86758f","c28161","556463","ada093","756969","516785","ad9372","7d8772","a58b99"]:clothes.append(Color(hex).srgb_to_linear())
+ for hex in ["71869c","ae7059","66968b","8d799b","bf855c","5c7475","b4aaa1","8e6c70","526b92","b79c68","7f907b","aa8a9d"]:clothes.append(Color(hex).srgb_to_linear())
  material.set_shader_parameter("outfits",clothes)
  distance_material=ShaderMaterial.new()
  distance_material.shader=load("res://assets/gameplay/v40/distance.gdshader")
- distance_material.set_shader_parameter("baked_vertices",ImageTexture.create_from_image(load("res://assets/gameplay/v40/distance-poses.res")))
+ distance_material.set_shader_parameter("baked_vertices",ImageTexture.create_from_image(load("res://assets/v41/motion/poses.res")))
  distance_material.set_shader_parameter("outfits",clothes)
  for m:ShaderMaterial in [material,distance_material]:
   m.set_shader_parameter("walk_cycle_metres",preload("res://shopper_gait_v40.gd").CYCLE_METRES)
  distant_material=distance_material.duplicate()
  distant_material.set_shader_parameter("distant_pose_steps",true)
- near_mesh=load("res://assets/gameplay/pedestrian.res");far_mesh=load("res://assets/gameplay/v40/mid.res")
- var library:Array[Mesh]=[near_mesh,far_mesh,preload("res://assets/gameplay/satchel.res"),preload("res://assets/gameplay/carrier.res"),load("res://assets/gameplay/v40/far.res")]
+ near_mesh=load("res://assets/v41/motion/commuter.res");far_mesh=load("res://assets/v41/motion/mid.res")
+ var library:Array[Mesh]=[near_mesh,far_mesh,preload("res://assets/gameplay/satchel.res"),preload("res://assets/gameplay/carrier.res"),load("res://assets/v41/motion/far.res")]
  for i in library.size():
   var mm:=MultiMesh.new();mm.transform_format=MultiMesh.TRANSFORM_3D;mm.use_custom_data=true;mm.mesh=library[i]
   mm.instance_count=48;mm.visible_instance_count=0

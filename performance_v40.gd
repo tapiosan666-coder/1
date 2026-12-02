@@ -43,8 +43,8 @@ func setup(scene:Node3D)->void:
  if use_viewport_timing:
   RenderingServer.viewport_set_measure_render_time(sensor_view,true)
   RenderingServer.frame_post_draw.connect(presented)
- backlog.append({"type":"session","build":"v40","wall_utc":Time.get_datetime_string_from_system(true),"godot":Engine.get_version_info().string,"os":OS.get_name(),"cpu":OS.get_processor_name(),"adapter":RenderingServer.get_video_adapter_name(),"renderer":RenderingServer.get_current_rendering_method(),"viewport":str(get_viewport().get_visible_rect().size),"physics_hz":Engine.physics_ticks_per_second,"fps_cap":Engine.max_fps,"vsync":DisplayServer.window_get_vsync_mode() if DisplayServer.get_name()!="headless" else -1,"metrics_begin_since_engine_start_us":created_usec,"interval_units":"microseconds; process frame intervals include CPU, GPU waits, VSync and system load","viewport_timing":use_viewport_timing})
- if DisplayServer.get_name()!="headless":DisplayServer.window_set_title("FIND YOURSELF v40")
+ backlog.append({"type":"session","build":ProjectSettings.get_setting("application/config/version"),"wall_utc":Time.get_datetime_string_from_system(true),"godot":Engine.get_version_info().string,"os":OS.get_name(),"cpu":OS.get_processor_name(),"adapter":RenderingServer.get_video_adapter_name(),"renderer":RenderingServer.get_current_rendering_method(),"viewport":str(get_viewport().get_visible_rect().size),"physics_hz":Engine.physics_ticks_per_second,"fps_cap":Engine.max_fps,"vsync":DisplayServer.window_get_vsync_mode() if DisplayServer.get_name()!="headless" else -1,"metrics_begin_since_engine_start_us":created_usec,"interval_units":"microseconds; process frame intervals include CPU, GPU waits, VSync and system load","viewport_timing":use_viewport_timing})
+ if DisplayServer.get_name()!="headless":DisplayServer.window_set_title("FIND YOURSELF v%s" % ProjectSettings.get_setting("application/config/version"))
  start_meter()
 func start_meter()->void:
  if OS.get_name()!="Windows":return

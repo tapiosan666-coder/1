@@ -9,7 +9,7 @@ func store(name_:String,data:Dictionary)->void:
  f.store_var(data);f.close()
 func bake()->void:
  var inputs:Dictionary
- for file:String in ["assets/v30/world/context.json","es_mechanical_mesh_v34.gd","source/v37/departments.json","map_v7.gd","source/v32/map-data.json","shop_journal_v37.gd","assets/NotoSansCJKjp-Regular.otf","authoring/v40/performance/bake_atlas.gd"]:
+ for file:String in ["assets/v30/world/context.json","es_mechanical_mesh_v34.gd","source/v37/departments.json","map_v7.gd","assets/v41/roof-rest/mounts.json","source/v32/map-data.json","shop_journal_v37.gd","assets/NotoSansCJKjp-Regular.otf","authoring/v40/performance/bake_atlas.gd"]:
   inputs["res://"+file]=FileAccess.get_sha256("res://"+file)
  if FileAccess.file_exists(Cache.BASE+"index.json") and not OS.get_cmdline_user_args().has("--force-bake"):
   var old=JSON.parse_string(FileAccess.get_file_as_string(Cache.BASE+"index.json"))

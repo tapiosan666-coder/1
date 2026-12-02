@@ -12,6 +12,7 @@ varying float garment;
 varying vec3 local_coord;
 uniform vec4 outfits[12];
 #include "res://assets/gameplay/v40/travel.gdshaderinc"
+#include "res://assets/v41/motion/illustrated.gdshaderinc"
 void vertex(){
  local_coord=VERTEX;
  garment=COLOR.a;
@@ -36,31 +37,5 @@ void vertex(){
  }
  VERTEX=p;NORMAL=normalize(n);
  turn_and_advance(VERTEX,NORMAL,lane);
- vec3 pigment=UV2.y>.5 && UV2.y<1.5 ? skin_tone.rgb : UV2.y>=1.5 ? hair_tone.rgb : mix(COLOR.rgb,pow(COLOR.rgb,vec3(2.2)),float(COLOR.a<.01));
- wardrobe=vec4(pigment*mix(vec3(1.),outfits[int(mod(id,12.))].rgb,COLOR.a),1.);
-}
-void fragment(){
- vec3 surface=wardrobe.rgb;
- float rough=.82;
- if(part>.5 && part<1.5){
-  // Warmth on the cheeks, shade under the fringe and the lower lip.
-  vec3 p=local_coord;
-  vec2 cheek_coord=vec2((abs(p.x)-.072)/.032,(p.y-1.64)/.033);
-  float cheek=exp(-dot(cheek_coord,cheek_coord))*smoothstep(.005,.065,-p.z);
-  float fringe=smoothstep(1.70,1.79,p.y)*smoothstep(.004,.075,-p.z);
-  surface*=mix(vec3(1.),vec3(1.03,.93,.9),cheek)*(1.-.14*fringe);
-  rough=.66;
- } else if(part>=1.5){
-  float fleck=sin(local_coord.x*410.+local_coord.z*180.+local_coord.y*29.)*.018;
-  surface*=1.+fleck;
-  rough=.64;
- } else if(garment>.06){
-  vec2 uv=local_coord.xy+local_coord.zy*.42;
-  float pixels=max(fwidth(uv.x),fwidth(uv.y));
-  float weave=sin(uv.x*2100.)*sin(uv.y*2800.);
-  surface*=1.+weave*.037*(1.-smoothstep(.00025,.0016,pixels));
- }
- ALBEDO=surface;
- ROUGHNESS=rough;
- SPECULAR=part>=1.5 ? .33 : .24;
+ wardrobe=vec4(commuter_ink(COLOR,UV2.y,outfits[int(mod(id,12.))].rgb),1.);
 }

@@ -25,7 +25,7 @@ func find_type(n:Node,type:String):
   if found!=null:return found
  return null
 func _init()->void:
- model=load("res://assets/v20/character/FY-F-01.glb").instantiate();model.rotation.y=PI;add_child(model);load("res://character_materials_v20.gd").apply(model);rig=find_type(model,"Skeleton3D");animation=find_type(model,"AnimationPlayer");animation.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+ model=load("res://assets/v41/people/shoppers/Atelier.glb").instantiate();model.rotation.y=PI;add_child(model);load("res://character_materials_v20.gd").apply(model);rig=find_type(model,"Skeleton3D");animation=find_type(model,"AnimationPlayer");animation.callback_mode_process=AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
  preload("res://shopper_gait_v40.gd").use_walk(animation,"reference")
  expression_data=JSON.parse_string(FileAccess.get_file_as_string("res://source/v20/expressions.json"))
  for piece:MeshInstance3D in load("res://character_materials_v20.gd").meshes(model):

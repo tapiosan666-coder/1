@@ -84,6 +84,7 @@ var prepared_signature:String=""
 var prepared_world:Dictionary={}
 var shell_overrides:Dictionary={}
 var movement_cells:Dictionary={}
+var corrected_roof_cells:Dictionary={}
 var clean_proof:Dictionary={}
 var safe_cells:Dictionary={}
 var live_bytes:=0
@@ -177,6 +178,7 @@ func scene_path(d: Dictionary) -> String:
    safe_cells[id]=true
    if str(proof[1])!="":path=proof[1]
  path = movement_cells.get(id,path)
+ path = corrected_roof_cells.get(id,path)
  staged_paths[id] = path
  return path
 
@@ -1119,6 +1121,7 @@ func boot(g)->void:
  var context:Dictionary=g.read_json("res://assets/v30/world/context.json");definitions=g.read_json("res://assets/v30/world/index.json").zones
  build_tile_index()
  if FileAccess.file_exists("res://assets/v40/stream/world-overrides.json"):shell_overrides=g.read_json("res://assets/v40/stream/world-overrides.json")
+ corrected_roof_cells=g.read_json("res://assets/v41/roof-rest/cells.json")
  if FileAccess.file_exists("res://assets/v40/stream/es_cells/index.json"):movement_cells=g.read_json("res://assets/v40/stream/es_cells/index.json")
  if FileAccess.file_exists("res://source/v40_stream/cell-weights.json"):cell_weights=g.read_json("res://source/v40_stream/cell-weights.json")
  if FileAccess.file_exists("res://source/v33/prepared-world.json"):

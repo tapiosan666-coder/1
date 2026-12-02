@@ -1,4 +1,5 @@
 extends "res://shopper_actor_v18.gd"
+var acting=preload("res://shopper_acting_v41.gd").new()
 const Gait = preload("res://shopper_gait_v40.gd")
 const Wardrobe = preload("res://shopper_wardrobe_v39.gd")
 static var costume_materials:Dictionary={}
@@ -87,10 +88,11 @@ func advance_detail(deadline:int)->bool:
   mounting_stage=1
   return false
  if mounting_stage==1:
-  if not studio_cut.is_empty() and not record.get("female_reference",false):
-   studio_face=preload("res://shopper_face_v39.gd").apply(mounting.model,studio_cut)
+  if not studio_cut.is_empty() or record.get("female_reference",false):
+   if not record.get("female_reference",false):studio_face=preload("res://shopper_face_v39.gd").apply(mounting.model,studio_cut)
    gestures=preload("res://shopper_gestures_v39.gd").new()
    mounting.rig.add_child(gestures)
+   gestures.acting=acting
    gestures.phase=float(record.get("phase",0.))
   elif not record.get("female_reference",false):
    while not mounting_parts.is_empty() and Time.get_ticks_usec()<deadline:
@@ -128,8 +130,11 @@ func finish_piece(part:MeshInstance3D)->void:
  elif "hair" in label:
   part.mesh=Wardrobe.street_groom(str(record.id));part.scale=Vector3.ONE;part.visibility_range_end=55
  else:
-  if label=="head":part.mesh=load("res://assets/v37/npc-head.res")
-  if label.begins_with("eye_"):mounting_eyes.append(part)
+  if label=="head":part.mesh=load("res://assets/v41/motion/street/face.res")
+  if label in ["eye_l","eye_r"]:
+   part.mesh=load("res://assets/v41/motion/street/"+label+".res")
+   part.position=Vector3(-.041 if label=="eye_l" else .041,.191,-.092)
+   mounting_eyes.append(part)
   if "head" in label or "hand" in label:
    for surface in part.mesh.get_surface_count():
     var skin:=part.mesh.surface_get_material(surface) as StandardMaterial3D
@@ -156,10 +161,10 @@ func discard_detail()->void:
  pose(clock,speed_current>.08)
 static func source_paths(record:Dictionary)->PackedStringArray:
  var id:=str(record.id)
- if bool(record.get("female_reference",false)):return PackedStringArray(["res://assets/v20/character/FY-F-01.glb","res://assets/v40/people/reference-walk.res","res://assets/v40/people/reference-pivot.res","res://assets/v40/people/finish-reference.res"])
+ if bool(record.get("female_reference",false)):return PackedStringArray(["res://assets/v41/people/shoppers/Atelier.glb","res://assets/v40/people/reference-walk.res","res://assets/v40/people/reference-pivot.res","res://assets/v41/people/shoppers/atelier-character.res"])
  var cut:=Wardrobe.studio_cut(id)
  if not cut.is_empty():return PackedStringArray(["res://assets/v39/people/shopper-"+cut+".glb","res://assets/v40/people/studio-walk.res","res://assets/v40/people/studio-pivot.res","res://assets/v40/people/finish-"+cut+".res"])
- var paths:=PackedStringArray(["res://assets/v19/character/shopper-motion.scn","res://assets/v37/npc-head.res",Wardrobe.street_clothes_path(id),Wardrobe.street_groom_path(id)])
+ var paths:=PackedStringArray(["res://assets/v19/character/shopper-motion.scn","res://assets/v41/motion/street/face.res","res://assets/v41/motion/street/eye_l.res","res://assets/v41/motion/street/eye_r.res",Wardrobe.street_clothes_path(id),Wardrobe.street_groom_path(id)])
  if int(record.style)%2==1:paths.append("res://assets/v18/models/crossbody_bag.glb")
  return paths
 func resource_paths()->PackedStringArray:return source_paths(record)
@@ -216,6 +221,7 @@ func _physics_process(dt:float)->void:
   else:
    browse_phase+=dt
    if browse_phase>=18.:browse_phase=0.
+ acting.next_heading=0.
  var previous_yaw:=rotation.y
  var behaviour=update_activity();var target:Variant=behaviour.target;var path:Array=record.get("path",[]);var desired_speed:float=0.;var direction=Vector3.ZERO
  if record.role=="walking"and path.size()>1:
@@ -230,6 +236,7 @@ func _physics_process(dt:float)->void:
    var heading:float=atan2(-direction.x,-direction.z)
    rotation.y=rotate_toward(rotation.y,heading,dt*1.9)
    var error:=wrapf(heading-rotation.y,-PI,PI)
+   acting.next_heading=error
    desired_speed*=smoothstep(.03,.93,cos(error))
    # Pivot on the spot at a reversal; translate along the actual new facing at a corner.
    var travel_angle:=rotation.y+clampf(error,-.17,.17)
@@ -291,11 +298,19 @@ func nearby_people_speed_factor(direction: Vector3) -> float:
     return .35
  return 1.0
 
-func leg_pose(side:int,foot_y:float,foot_z:float,hip_y:float)->void:
+func leg_pose(side:int,foot_y:float,foot_z:float,hip_y:float,hip_shift:float,pelvis:Quaternion,toe_pitch:float)->void:
  # The ankle is 35mm in front of the shin's axis in the actual street rig.
  var shin_rest:=Vector2(.44,.035)
  var thigh_length:=.45
  var shin_length:=shin_rest.length()
+ # Express the planted ankle in the rotated pelvis' frame before solving the knee.
+ # This allows upper-body counterrotation/forward lean without dragging either shoe.
+ var bind_hip:Vector3=rig.get_bone_rest(5+side*2).origin
+ var foot:=Vector3(bind_hip.x,foot_y,foot_z)
+ var relative:=pelvis.inverse()*(foot-Vector3(hip_shift,hip_y,0.))-bind_hip
+ var roll:=atan2(relative.x,-relative.y)
+ foot_y=hip_y-Vector2(relative.y,relative.x).length()
+ foot_z=relative.z
  var target:=Vector2(foot_y-hip_y,foot_z)
  var distance:=minf(target.length(),thigh_length+shin_length-.0001)
  var along:=(thigh_length*thigh_length-shin_length*shin_length+distance*distance)/(2.*distance)
@@ -304,18 +319,10 @@ func leg_pose(side:int,foot_y:float,foot_z:float,hip_y:float)->void:
  var knee:=Vector2(hip_y,0.)+axis*along+Vector2(-axis.y,axis.x)*radius
  var hip:=atan2(-knee.y,hip_y-knee.x)
  var shin:=atan2(knee.y-foot_z,knee.x-foot_y)-shin_rest.angle()-hip
- rig.set_bone_pose_rotation(5+side*2,Quaternion(Vector3.RIGHT,hip))
+ var balance:=Quaternion(Vector3.BACK,roll)
+ rig.set_bone_pose_rotation(5+side*2,balance*Quaternion(Vector3.RIGHT,hip))
  rig.set_bone_pose_rotation(6+side*2,Quaternion(Vector3.RIGHT,shin))
- rig.set_bone_pose_rotation(10+side,Quaternion(Vector3.RIGHT,-hip-shin))
-var attention_yaw:=0.
-func attention_target(t:float) -> float:
- if game==null or game.player==null or record.role=="walking" or seated_weight>.7:return 0.
- var visitor:Vector3=to_local(game.player.global_position)
- var distance:=Vector2(visitor.x,visitor.z).length()
- if absf(visitor.y)>1.0 or distance>4.4 or distance<.8 or visitor.z>=-.10:return 0.
- var gate:=sin(t*.64+float(record.phase)*2.7)
- return clampf(atan2(-visitor.x,-visitor.z),-.48,.48)*smoothstep(.12,.74,gate)*(1.-smoothstep(2.6,4.4,distance))
-
+ rig.set_bone_pose_rotation(10+side,(pelvis*balance*Quaternion(Vector3.RIGHT,hip+shin)).inverse()*Quaternion(Vector3.RIGHT,toe_pitch))
 func set_capsule_pose(height:float, forward_offset:float)->void:
  if shape_node==null:return
  var capsule:=shape_node.shape as CapsuleShape3D
@@ -337,6 +344,7 @@ func pose(t:float,moving:bool)->void:
   proxy.sample(clip_name,activity_time,clip_phase,activity=="conversation")
   return
  if rig==null:return
+ acting.update(self,maxf(.016,pending_pose_dt))
  if female!=null or studio_visual!=null:
   set_capsule_pose(lerpf(1.65,1.32,weight),.42*weight)
   var clip:=clip_name
@@ -347,21 +355,26 @@ func pose(t:float,moving:bool)->void:
    gestures.active=close_enough
    if close_enough:
     gestures.performance=activity;gestures.clock=t
-    attention_yaw=move_toward(attention_yaw,attention_target(t),maxf(.016,pending_pose_dt)*.68)
-    gestures.look_yaw=attention_yaw
+    gestures.walking=motion_weight*(1.-weight)
+    gestures.stride=gait_phase
     if studio_face!=null:
      var phase:=t+float(record.phase)
      var eyelids:=fmod(phase,3.6+fmod(float(record.phase),1.2))
      var blink:float=sin(PI*eyelids/.16) if eyelids<.16 else 0.
      studio_face.set_blend_shape_value(0,blink)
-     studio_face.set_blend_shape_value(1,.17*(.5+.5*sin(phase*.52)) if activity in ["conversation","event","browse"] else 0.)
-     studio_face.set_blend_shape_value(2,.18*maxf(0.,sin(phase*8.2))*smoothstep(-.12,.62,sin(phase*1.07)) if activity=="conversation" else 0.)
+     studio_face.set_blend_shape_value(1,.30*acting.interest)
+     studio_face.set_blend_shape_value(2,.29*acting.speak)
   return
  for i in range(12):rig.set_bone_pose_rotation(i,Quaternion.IDENTITY);rig.set_bone_pose_position(i,rig.get_bone_rest(i).origin)
  visual.position.z=.42*weight if bool(record.get("seat_cycle",false))else 0.
  var standing_hip:=.935+.006*sin(t*1.12+float(record.phase))*(1.-motion_weight)
- standing_hip=lerpf(standing_hip,.890+.039*pow(sin(gait_phase*TAU),2.),motion_weight)
- var hip_y:float=lerpf(standing_hip,(float(record.get("seat_height",.49))+.075)/visual.scale.y,weight);rig.set_bone_pose_position(0,rig.get_bone_rest(0).origin+Vector3(0,hip_y-.97,0))
+ standing_hip=lerpf(standing_hip,.893+.064*pow(sin(gait_phase*TAU),2.),motion_weight)
+ var hip_y:float=lerpf(standing_hip,(float(record.get("seat_height",.49))+.075)/visual.scale.y,weight)
+ var hip_shift:float=lerpf(.005*sin(t*.57+float(record.phase)),-.017*sin(gait_phase*TAU),motion_weight)*(1.-weight)
+ var shoulder_turn:float=.066*cos(gait_phase*TAU)*motion_weight
+ var pelvis:=Quaternion(Vector3.UP,shoulder_turn)*Quaternion(Vector3.RIGHT,-.061*motion_weight-.039*acting.reach)*Quaternion(Vector3.BACK,-.018*sin(gait_phase*TAU)*motion_weight)
+ rig.set_bone_pose_position(0,rig.get_bone_rest(0).origin+Vector3(hip_shift,hip_y-.97,0))
+ rig.set_bone_pose_rotation(0,pelvis)
  for side in range(2):
   var phase:float=fmod(gait_phase+side*.5,1.);foot_phase[side]=phase;var foot_y:float=.08;var foot_z:float=0.
   var ankle:=Gait.ankle(phase)
@@ -373,13 +386,21 @@ func pose(t:float,moving:bool)->void:
    foot_z=lerpf(foot_z,swivel.x,pivot_weight)
    foot_y=lerpf(foot_y,.08+swivel.y,pivot_weight)
   foot_z=lerpf(foot_z-.035,-.41,weight)
-  leg_pose(side,foot_y,foot_z,hip_y)
- var arm_swing:float=cos((gait_phase-.04)*TAU)*.25*motion_weight*(1.-weight);rig.set_bone_pose_rotation(1,Quaternion(Vector3.RIGHT,-arm_swing+weight*.25)*Quaternion(Vector3.BACK,.282));rig.set_bone_pose_rotation(3,Quaternion(Vector3.RIGHT,arm_swing+weight*.25)*Quaternion(Vector3.BACK,-.282));rig.set_bone_pose_rotation(2,Quaternion(Vector3.RIGHT,weight*.75));rig.set_bone_pose_rotation(4,Quaternion(Vector3.RIGHT,weight*.75))
- if activity=="browse":rig.set_bone_pose_rotation(3,Quaternion(Vector3.RIGHT,.24*(.5-.5*cos(activity_time*.8)))*Quaternion(Vector3.BACK,-.24));rig.set_bone_pose_rotation(4,Quaternion(Vector3.RIGHT,.45*(.5-.5*cos(activity_time*.8))))
+  var swing_phase:=clampf((phase-Gait.STANCE)/(1.-Gait.STANCE),0.,1.)
+  var toe_pitch:float=-.19*sin(swing_phase*TAU)*sin(swing_phase*PI)*motion_weight*(1.-weight)*(1.-pivot_weight)
+  leg_pose(side,foot_y,foot_z,hip_y,hip_shift,pelvis,toe_pitch)
+ var arm_swing:=cos((gait_phase-.045)*TAU)*motion_weight*(1.-weight)
+ for side in 2:
+  var direction:=1. if side==1 else -1.
+  var swing:=direction*arm_swing
+  rig.set_bone_pose_rotation(1+side*2,Quaternion(Vector3.RIGHT,.31*swing+weight*.25)*Quaternion(Vector3.BACK,-direction*(.282+.014*absf(swing))))
+  rig.set_bone_pose_rotation(2+side*2,Quaternion(Vector3.RIGHT,weight*.75+(1.-weight)*(.085+.095*motion_weight+.14*maxf(0.,swing))))
+ if activity=="browse":
+  rig.set_bone_pose_rotation(3,Quaternion(Vector3.RIGHT,.10+.54*acting.reach)*Quaternion(Vector3.BACK,-.24))
+  rig.set_bone_pose_rotation(4,Quaternion(Vector3.RIGHT,.18+.54*acting.reach))
  elif activity=="conversation":
-  var pulse:=smoothstep(-.45,.78,sin(t*1.07+float(record.phase)))
-  rig.set_bone_pose_rotation(3,Quaternion(Vector3.RIGHT,.10+.23*pulse)*Quaternion(Vector3.BACK,-.28))
-  rig.set_bone_pose_rotation(4,Quaternion(Vector3.RIGHT,.25+.67*pulse))
+  rig.set_bone_pose_rotation(3,Quaternion(Vector3.RIGHT,.10+.27*acting.palm)*Quaternion(Vector3.BACK,-.28-.18*acting.palm))
+  rig.set_bone_pose_rotation(4,Quaternion(Vector3.RIGHT,.25+.72*acting.palm))
  elif activity=="information":
   rig.set_bone_pose_rotation(1,Quaternion(Vector3.RIGHT,.21)*Quaternion(Vector3.BACK,.24))
   rig.set_bone_pose_rotation(2,Quaternion(Vector3.RIGHT,.64+.10*sin(t*.55+float(record.phase))))
@@ -387,8 +408,8 @@ func pose(t:float,moving:bool)->void:
   var lean:=.5+.5*sin(t*.34+float(record.phase))
   rig.set_bone_pose_rotation(2,Quaternion(Vector3.RIGHT,.73+.21*lean))
   rig.set_bone_pose_rotation(4,Quaternion(Vector3.RIGHT,.66+.19*(1.-lean)))
- attention_yaw=move_toward(attention_yaw,attention_target(t),maxf(.016,pending_pose_dt)*.70)
- rig.set_bone_pose_rotation(9,Quaternion(Vector3.UP,attention_yaw+sin(t*.4+float(record.phase))*.065)*Quaternion(Vector3.RIGHT,.11 if activity in ["browse","information"] else .055*sin(t*2.1+float(record.phase)) if activity=="conversation" else 0.))
+ # Counter-rotate the head slightly against the shoulders at each passing step.
+ rig.set_bone_pose_rotation(9,Quaternion(Vector3.UP,acting.yaw-shoulder_turn*.65)*Quaternion(Vector3.RIGHT,-acting.pitch+.032*motion_weight))
  var blink_clock:=fmod(t+float(record.phase),4.2+fmod(float(record.phase),1.1))
  var eye_open:float=1.-.90*sin(PI*blink_clock/.16) if blink_clock<.16 else 1.
  for eye in street_eyes:eye.scale.y=eye_open

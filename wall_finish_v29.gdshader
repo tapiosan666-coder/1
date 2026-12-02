@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://assets/v38/finish_field.gdshaderinc"
+#include "res://assets/v41/surfaces/concourse.gdshaderinc"
 uniform sampler2D stone_tex : source_color,filter_linear_mipmap,repeat_enable;
 varying vec3 wp;varying vec3 wn;
 void vertex(){wp=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;wn=normalize(MODEL_NORMAL_MATRIX*NORMAL);}
@@ -15,6 +16,7 @@ void fragment(){
  c=h<split?c*vec3(.90,.88,.82):paint*(.73+dot(c,vec3(.18,.56,.26))*.64);
  float trim=1.-smoothstep(.018,.018+aa,abs(h-split));
  vec3 result=mix(c*(1.-.24*seam),urban?vec3(.35,.33,.29):vec3(.29,.20,.13),trim);
- float plinth=1.-smoothstep(.125,.145,h);ALBEDO=mix(result,vec3(.105,.115,.10),plinth);
+ float plinth=1.-smoothstep(.125,.145,h);vec3 finished=mix(result,vec3(.105,.115,.10),plinth);
+ ALBEDO=abs(wn.y)<.32?concourse_wall(finished,wp,wn,concourse_wing(wp.xz),aa):finished;
  NORMAL_MAP=n.rgb;NORMAL_MAP_DEPTH=wood?.35:.26;METALLIC=trim*.52;ROUGHNESS=clamp(n.a*.66+.18-trim*.20,.22,.89);
 }

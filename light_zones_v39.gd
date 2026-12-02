@@ -5,6 +5,8 @@ var environment:Environment
 var eyes:=0.0
 var target_eyes:=0.0
 var timer:=0.0
+var bounce:=Color("#fff0d9")
+var target_bounce:=Color("#fff0d9")
 var previous:=Vector3.INF
 var portals:Array=[]
 var lights:Array[OmniLight3D]=[]
@@ -18,7 +20,7 @@ func setup(owner_game)->void:
  for i in 3:
   var light:=OmniLight3D.new()
   light.shadow_enabled=false
-  light.light_specular=.24
+  light.light_specular=.13
   light.visible=false
   add_child(light);lights.append(light)
 
@@ -37,13 +39,21 @@ func _physics_process(dt:float)->void:
    if not hit.is_empty():cover+=1./3.
   target_eyes=cover
   if p.y< -2.:target_eyes=maxf(target_eyes,.85)
+  # The three envelope centres are well apart. Blend the fill across the
+  # connecting bridges rather than switching it at a wing boundary.
+  var cedar:=1.-smoothstep(164.,247.,p.x)
+  var open_court:=1.-smoothstep(-235.,-145.,p.z)
+  target_bounce=Color("#f1ece1").lerp(Color("#ffe5c7"),cedar).lerp(Color("#e1edf2"),open_court)
+  if p.y < -2.:
+   target_bounce=target_bounce.lerp(Color("#ffebd4"),.52)
   select_portals(p)
  # Adapt gradually when leaving an enclosed shopping street for a sunlit terrace.
  eyes=lerpf(eyes,target_eyes,1.-exp(-dt*.95))
- environment.tonemap_exposure=lerpf(.88,1.035,eyes)
- environment.ambient_light_energy=lerpf(.56,.49,eyes)
- environment.ambient_light_sky_contribution=lerpf(.84,.56,eyes)
- environment.ambient_light_color=Color("#e4ecf5").lerp(Color("#eed8c4"),eyes)
+ bounce=bounce.lerp(target_bounce,1.-exp(-dt*1.5))
+ environment.tonemap_exposure=lerpf(.84,1.01,eyes)
+ environment.ambient_light_energy=lerpf(.46,.46,eyes)
+ environment.ambient_light_sky_contribution=lerpf(.74,.36,eyes)
+ environment.ambient_light_color=Color("#d7e8fa").lerp(bounce,eyes)
 
 func select_portals(p:Vector3)->void:
  var options:Array=[]
@@ -62,5 +72,5 @@ func select_portals(p:Vector3)->void:
   var row:Dictionary=options[i][2]
   light.position=options[i][1];light.omni_range=row.reach
   light.omni_attenuation=1.2
-  light.light_color=Color("#e5edf7") if row.wing=="A" else Color("#ffe7cb")
-  light.light_energy=.65 if light.position.y>12. else .39
+  light.light_color=Color("#e1edff") if row.wing=="A" else Color("#ffdfaa")
+  light.light_energy=.81 if light.position.y>12. else .52

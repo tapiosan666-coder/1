@@ -60,9 +60,26 @@ var store_entrances: Dictionary = {}
 const PLAN_ORIGIN := Vector2(429.0, -46.0)
 const Machine = preload("res://es_mechanical_mesh_v34.gd")
 
+const ROOF_SEATS := "res://assets/v41/roof-rest/mounts.json"
+
+static func roof_seats_on_map() -> Dictionary:
+ var placed:Dictionary={}
+ var source:Array=JSON.parse_string(FileAccess.get_file_as_string(ROOF_SEATS))
+ for rest:Dictionary in source:
+  var center:=Vector2(rest.position[0],rest.position[2])-PLAN_ORIGIN
+  var facing:=Vector2(rest.normal[0],rest.normal[1])
+  var across:=Vector2(facing.y,-facing.x)
+  var ring:Array=[]
+  for corner:Vector2 in [Vector2(-1.05,-.55),Vector2(1.05,-.55),Vector2(1.05,.29),Vector2(-1.05,.29),Vector2(-1.05,-.55)]:
+   var point:=center+across*corner.x+facing*corner.y
+   ring.append([point.x,point.y])
+  placed[rest.id]={"point":[center.x,center.y],"geometry":[[ring]]}
+ return placed
+
 static func with_escalator_landings(floors: Array, flights: Array) -> Array:
  if flights.is_empty():
   return floors
+ var placements:=roof_seats_on_map()
  var by_id := {}
  for flight: Dictionary in flights:
   by_id[flight.id] = flight
@@ -72,6 +89,11 @@ static func with_escalator_landings(floors: Array, flights: Array) -> Array:
   var items: Array = []
   var signature: Array = []
   for source: Dictionary in floor_data.items:
+   if floor_data.wing=="C" and floor_data.label=="RF" and placements.has(source.id):
+    var moved:=source.duplicate()
+    moved.merge(placements[source.id],true)
+    items.append(moved)
+    continue
    if source.kind != "エスカレーター" or not source.implemented:
     items.append(source)
     continue

@@ -18,12 +18,21 @@ vec3 skin_pose(vec4 v,int frame,vec2 bones,float blend){
  return mix(pose_vertex(v,int(round(bones.x)),frame),pose_vertex(v,int(round(bones.y)),frame),blend);
 }
 #include "res://assets/gameplay/v40/travel.gdshaderinc"
+#include "res://assets/v41/motion/illustrated.gdshaderinc"
 void vertex(){
  local_coord=VERTEX;
  garment=COLOR.a;
  part=UV2.y;
  if(int(round(UV.x))==9){VERTEX.x*=face_width;NORMAL.x/=face_width;}
  float id=INSTANCE_CUSTOM.x+floor(INSTANCE_CUSTOM.y/4.)*1024.;
+ if(part>2.5){
+  float age=mod(motion_clock+id*.619,3.63+mod(id,11.)*.089);
+  float closed=smoothstep(.0,.084,age)*(1.-smoothstep(.108,.203,age));
+  float u=clamp((abs(local_coord.x)-.011)/.063,0.,1.);
+  float lash=1.689+.005*u-.0038*pow(max(0.,sin(PI*u)),.72);
+  float lid_thickness=part>3.5 ? .16 : .008;
+  VERTEX.y=mix(VERTEX.y,lash,(1.-lid_thickness)*closed);
+ }
  vec4 lane=attendance(id,mod(INSTANCE_CUSTOM.y,4.),INSTANCE_CUSTOM.z,INSTANCE_CUSTOM.w,motion_clock);
  float phase=lane.y;
  int first=int(floor(phase));int clip=int(lane.x)*16;
@@ -31,31 +40,5 @@ void vertex(){
  VERTEX=mix(skin_pose(vec4(VERTEX,1.),f0,UV,UV2.x),skin_pose(vec4(VERTEX,1.),f1,UV,UV2.x),fract(phase));
  NORMAL=normalize(mix(skin_pose(vec4(NORMAL,0.),f0,UV,UV2.x),skin_pose(vec4(NORMAL,0.),f1,UV,UV2.x),fract(phase)));
  turn_and_advance(VERTEX,NORMAL,lane);
- vec3 pigment=UV2.y>.5 && UV2.y<1.5 ? skin_tone.rgb : UV2.y>=1.5 ? hair_tone.rgb : mix(COLOR.rgb,pow(COLOR.rgb,vec3(2.2)),float(COLOR.a<.01));
- wardrobe=vec4(pigment*mix(vec3(1.),outfits[int(mod(id,12.))].rgb,COLOR.a),1.);
-}
-void fragment(){
- vec3 surface=wardrobe.rgb;
- float rough=.82;
- if(part>.5 && part<1.5){
-  // Warmth on the cheeks, shade under the fringe and the lower lip.
-  vec3 p=local_coord;
-  vec2 cheek_coord=vec2((abs(p.x)-.072)/.032,(p.y-1.64)/.033);
-  float cheek=exp(-dot(cheek_coord,cheek_coord))*smoothstep(.005,.065,-p.z);
-  float fringe=smoothstep(1.70,1.79,p.y)*smoothstep(.004,.075,-p.z);
-  surface*=mix(vec3(1.),vec3(1.03,.93,.9),cheek)*(1.-.14*fringe);
-  rough=.66;
- } else if(part>=1.5){
-  float fleck=sin(local_coord.x*410.+local_coord.z*180.+local_coord.y*29.)*.018;
-  surface*=1.+fleck;
-  rough=.64;
- } else if(garment>.06){
-  vec2 uv=local_coord.xy+local_coord.zy*.42;
-  float pixels=max(fwidth(uv.x),fwidth(uv.y));
-  float weave=sin(uv.x*2100.)*sin(uv.y*2800.);
-  surface*=1.+weave*.037*(1.-smoothstep(.00025,.0016,pixels));
- }
- ALBEDO=surface;
- ROUGHNESS=rough;
- SPECULAR=part>=1.5 ? .33 : .24;
+ wardrobe=vec4(commuter_ink(COLOR,UV2.y,outfits[int(mod(id,12.))].rgb),1.);
 }

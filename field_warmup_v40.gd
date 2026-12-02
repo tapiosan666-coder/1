@@ -3,7 +3,7 @@ const Loader:=preload("res://resource_queue_v40.gd")
 ## Register only the scanner's first-use passes. Invisible instances allow Forward+ to prepare pipelines.
 ## Loaded scene handles are shared by ResourceLoader with the real equipment; no script/AI runs here.
 const EQUIPMENT := ["res://assets/v39field/reader.glb","res://assets/v39field/glove.glb","res://assets/v39field/optics.glb","res://assets/v39field/case.glb","res://assets/v39field/search_cat.glb"]
-const NPC := ["res://assets/gameplay/pedestrian.res","res://assets/gameplay/v40/mid.res"]
+const NPC := ["res://assets/v41/motion/commuter.res","res://assets/v41/motion/mid.res"]
 const SHADERS := ["res://assets/gameplay/echo_aperture.gdshader","res://assets/gameplay/pedestrian.gdshader","res://assets/gameplay/v40/distance.gdshader"]
 var paths:Array=[]
 var handles:Dictionary

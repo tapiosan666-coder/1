@@ -16,8 +16,12 @@ var grid:Dictionary={}
 # not the scene root at (0,0,0).
 const FITOUT_CATALOG := "res://assets/v40/density/cells.json"
 var fitout_extents:Dictionary={}
+const GALLERY_CATALOGS := ["res://assets/v41/landmarks/index.json", "res://assets/v41/frontages/index.json", "res://assets/v41/roof-rest/index.json"]
+var gallery_heights:Dictionary={}
+var gallery_vistas:Dictionary={}
 var cell_centres:Dictionary={}
 var largest_extent:=TILE*.5
+var largest_sightline:=TILE*.5
 var live:Dictionary={}
 var pending:Dictionary={}
 var wanted:Dictionary={}
@@ -53,6 +57,16 @@ func setup(scene:Node3D) -> void:
 			for light:Array in row[5]:
 				var source:Vector3=scene.v3(light[0])
 				register_light(source,source.direction_to(scene.v3(light[1])),Color(light[2]))
+	for catalog:String in GALLERY_CATALOGS:
+		for row:Array in scene.read_json(catalog):
+			var path:String=row[0]
+			register_cell(path,Vector3(row[1],row[2],row[3]))
+			var extent:=float(row[4])
+			fitout_extents[path]=extent
+			gallery_heights[path]=float(row[5]) if row.size()>5 else 0.
+			gallery_vistas[path]=float(row[6]) if row.size()>6 else 0.
+			largest_sightline=maxf(largest_sightline,extent+float(gallery_vistas[path]))
+			largest_extent=maxf(largest_extent,extent)
 	prepare_entrance_lights()
 	if is_instance_valid(game.player):schedule(game.player.position)
 
@@ -74,13 +88,25 @@ func register_light(position_world:Vector3,aim:Vector3,tint:Color) -> void:
 func entrance_colour(seed_value:int) -> Color:
 	return Color("#ffdfb8") if seed_value%2==0 else Color("#fff1e3")
 
+# Spot colours come from the storefront program. Warm bread and textiles,
+# neutral electronics and cooler cosmetic counters remain readable from the arcade.
+func display_colour(category:String,seed_value:int) -> Color:
+	for word:String in ["カフェ","ベーカリー","飲食","レストラン","フード","食品"]:
+		if category.contains(word):return Color("#ffd8a7")
+	for word:String in ["家電","モバイル","眼鏡","医薬","スポーツ"]:
+		if category.contains(word):return Color("#e5f4ff")
+	for word:String in ["ケア","化粧","美容","服飾","ファッション"]:
+		if category.contains(word):return Color("#ffede7")
+	if category.contains("書") or category.contains("家具"):return Color("#ffe2bf")
+	return entrance_colour(seed_value)
+
 func prepare_entrance_lights() -> void:
 	for row:Dictionary in game.brand_registry.values():
 		if not row.has("sign_position") or not row.has("normal"):continue
 		var p:Vector3=game.v3(row.sign_position)
 		var inward:Vector3=-Vector3(row.normal[0],0,row.normal[1]).normalized()
 		p+=inward*.88
-		register_light(p,Vector3.DOWN+inward*.24,entrance_colour(str(row.store_id).hash()))
+		register_light(p,Vector3.DOWN+inward*.47,display_colour(str(row.category),str(row.store_id).hash()))
 	for emitter:Array in game.read_json("res://source/v38/lighting.json"):
 		var p:=Vector3(emitter[0],emitter[1],emitter[2])
 		register_light(p,Vector3.DOWN,entrance_colour(int(emitter[3])))
@@ -115,7 +141,10 @@ func aim_entrance_lights(point:Vector3) -> void:
 			lamp.look_at(lamp.global_position+aim,up)
 			lamp.light_color=row[2]
 
-func near_cell(point:Vector3,p:Vector3,limit:float,dy:float,extent:float=TILE*.5) -> bool:
+func near_cell(point:Vector3,p:Vector3,limit:float,dy:float,key:String,vista:bool=true) -> bool:
+	var extent:=float(fitout_extents.get(key,TILE*.5))
+	if vista:limit+=float(gallery_vistas.get(key,0.))
+	dy+=float(gallery_heights.get(key,0.))
 	var dx:=maxf(0.,absf(p.x-point.x)-extent)
 	var dz:=maxf(0.,absf(p.z-point.z)-extent)
 	return absf(point.y-p.y)<dy and dx*dx+dz*dz<limit*limit
@@ -127,15 +156,15 @@ func schedule(point:Vector3) -> void:
 	queue.clear()
 	retiring.clear()
 	for key:String in live.keys():
-		if not near_cell(point,cell_centres[key],RETAIN,10.8,fitout_extents.get(key,TILE*.5)):
+		if not near_cell(point,cell_centres[key],RETAIN,10.8,key):
 			retiring.append(key)
 	var at:=Vector2i(floori(point.x/TILE),floori(point.z/TILE))
-	var span:=ceili((RADIUS+largest_extent)/TILE)
+	var span:=ceili((RADIUS+maxf(largest_extent,largest_sightline))/TILE)
 	for x:int in range(at.x-span,at.x+span+1):
 		for z:int in range(at.y-span,at.y+span+1):
 			for row:Array in grid.get(Vector2i(x,z),[]):
 				var p:Vector3=row[1]
-				if near_cell(point,p,RADIUS,8.2,fitout_extents.get(row[0],TILE*.5)):
+				if near_cell(point,p,RADIUS,8.2,row[0]):
 					wanted[row[0]]=p
 					if not live.has(row[0]) and not pending.has(row[0]) and not missing.has(row[0]):
 						queue.append(str(row[0]))
@@ -153,7 +182,7 @@ func collect_arrival(point:Vector3) -> void:
 	for x in range(origin.x-span,origin.x+span+1):
 		for z in range(origin.y-span,origin.y+span+1):
 			for row:Array in grid.get(Vector2i(x,z),[]):
-				if near_cell(point,row[1],24.,4.5,fitout_extents.get(row[0],TILE*.5)):
+				if near_cell(point,row[1],24.,4.5,row[0],false):
 					arrival_cells[row[0]]=true
 	# During fast travel the old player can stay motionless until the new
 	# landing is ready. Do not let old pending tickets monopolize both slots.
@@ -249,7 +278,7 @@ func update_near() -> void:
 	# A fast-travel arrival or authoring capture must have the same occupied
 	# room and physical footprint as a player walking in normally.
 	for key:String in wanted.keys():
-		if live.has(key) or not near_cell(point,wanted[key],24.,4.5,fitout_extents.get(key,TILE*.5)):continue
+		if live.has(key) or not near_cell(point,wanted[key],24.,4.5,key,false):continue
 		var path:=cell_scene(key)
 		var packed:PackedScene
 		if staged.has(key):pass
@@ -321,7 +350,7 @@ func density_status() -> Dictionary:
 		if not fitout_extents.has(key):continue
 		paths.append(key)
 		if live.has(key):live_wanted+=1
-		if near_cell(last,wanted[key],24.,4.5,fitout_extents[key]):
+		if near_cell(last,wanted[key],24.,4.5,key,false):
 			near_count+=1
 			if live.has(key):live_near+=1
 	return {"wanted":paths.size(),"live_wanted":live_wanted,"near":near_count,"live_near":live_near,"paths":paths}

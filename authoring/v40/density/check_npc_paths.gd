@@ -39,6 +39,8 @@ func run()->void:
  var assembly:=Node3D.new()
  root.add_child(assembly)
  var cells:Array=JSON.parse_string(FileAccess.get_file_as_string("res://assets/v40/density/cells.json"))
+ for catalog:String in preload("res://district_stream_v37.gd").GALLERY_CATALOGS:
+  cells.append_array(JSON.parse_string(FileAccess.get_file_as_string(catalog)))
  for row:Array in cells:
   var scene:PackedScene=load(row[0])
   if scene==null:quit(2);return

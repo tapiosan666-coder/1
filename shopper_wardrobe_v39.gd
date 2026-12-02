@@ -13,7 +13,7 @@ static func street_clothes_path(id:String)->String:
  for studio_id in STUDIO_IDS:
   if studio_id<n:slot-=1
  var key:=STREET_CUTS[posmod(slot,4)]+str(posmod(floori(slot/4.),2))
- return "res://assets/v39/people/"+key+".res"
+ return "res://assets/v41/motion/street/"+key+".res"
 
 static func street_groom_path(id:String)->String:
  var index:=id.get_slice("-",2).to_int()
