@@ -56,6 +56,17 @@ func cell(r:Dictionary)->Dictionary:
         band(a,b,n,H-.053,H-.032,-.039,"luminaire")
         var p:=a-miter_a*.036+Vector3.UP*F-origin;var q:=b-miter_b*.036+Vector3.UP*F-origin;var up:=Vector3.UP*(H-F+.07)
         hit_faces.append_array(PackedVector3Array([p,q,q+up,p,q+up,p+up]))
+    # A very acute pointed return uses an actual bevel at the end of each finish skin.
+    for join:Array in r.bevel:
+        var base:=Vector3(join[0],0,join[1])
+        var m:=Vector3(join[2],0,join[3]);var n:=Vector3(join[4],0,join[5]);var normal:=(m+n).normalized()
+        for level:Array in [[F,H+.08,-.086,"limestone"],[F,F+.123,-.038,"bronze"],[F+.124,F+1.12,-.065,"limestone"],[F+1.12,F+1.147,-.044,"bronze"],[H-.24,H+.01,-.042,"warmoak"],[H-.053,H-.032,-.039,"luminaire"]]:
+            var p:=base+m*float(level[2])+Vector3.UP*float(level[0]);var q:=base+n*float(level[2])+Vector3.UP*float(level[0])
+            var up:=Vector3.UP*(float(level[1])-float(level[0]))
+            quad(level[3],p,q,q+up,p+up,normal,p.distance_to(q)/2.4,up.y/1.2)
+            quad(level[3],p,q,q+up,p+up,-normal,p.distance_to(q)/2.4,up.y/1.2)
+        var p:=base-m*.036+Vector3.UP*F-origin;var q:=base-n*.036+Vector3.UP*F-origin;var up:=Vector3.UP*(H-F+.07)
+        hit_faces.append_array(PackedVector3Array([p,q,q+up,p,q+up,p+up]))
     for pos:Array in r.light:
         var a:=Vector3(pos[0]-1.22,H-.034,pos[1]-.07);var b:=a+Vector3.RIGHT*2.44;var d:=a+Vector3.BACK*.14
         quad("bronze",a,b,b+Vector3.BACK*.14,d,Vector3.DOWN,1,1)

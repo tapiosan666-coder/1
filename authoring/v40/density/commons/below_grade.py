@@ -82,7 +82,9 @@ for cell in groups:
   normal=tuple(span[4:6])
   for pt in [tuple(span[:2]),tuple(span[2:4])]:
    if normal not in joints.setdefault(pt,[]):joints[pt].append(normal)
+caps={}
 for cell in groups:
+ cell['bevel']=[]
  for span in cell['wall']:
   n=span[4:6]
   for pt in [tuple(span[:2]),tuple(span[2:4])]:
@@ -92,6 +94,8 @@ for cell in groups:
     den=1+n[0]*other[0]+n[1]*other[1]
     if den>.035:
      span.extend([round((n[k]+other[k])/den,7) for k in (0,1)]);continue
+    if pt not in caps:
+     cell['bevel'].append([*pt,*n,*other]);caps[pt]=True
    span.extend(n)
 (out/'cb1-sectors.json').write_text(json.dumps(groups,separators=(',',':')))
 m={'canonical_enclosure':lower['enclosure'],'source_envelope_area':g(lower['envelope_walls']).area,'existing_stores':len(lower['stores']),'core_exclusions':len(lower['cores']),'uncovered_shaft_voids':len(list(polys(wells))),'ceiling_area_m2':round(ceilarea,2),'soil_facing_public_wall_m':round(wallm,2),'native_geometry_cells':len(groups),'segments':collision,'lighting_slots':len(lights),'roof_height_m':-.405,'floor_height_m':lower['height'],'finish_vs_reserved_ceiling_openings_m2':round(ceiling.intersection(unary_union(exc)).area,5),'wall_vs_reserved_exit_routes_m':round(edges.intersection(keepout).length,5)}
