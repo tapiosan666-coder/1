@@ -60,5 +60,10 @@ for wing in 'ABC':
   for _,x,z,a,sid in sorted(candidates):
    if any(math.hypot(x-u,z-v)<(16 if level in ['1F','RF'] else 20) for u,v in used):continue
    used.append((x,z));out.append([wing,level,ys,round(x,3),round(z,3),round(a,4),3.9,1.57,len(used)%3,sid])
+# Move the full reading-gallery seating group into its surveyed public alcove.
+# The candidate at the west stair touches the lower flight's normal walk-off line.
+for bay in out:
+ if bay[:5]==['A','2F',5.525,335.137,38.39] and bay[9]=='A2F-045':
+  bay[3:5]=[351.0,32.0]
 (root/'source/v38/seating-plan.json').write_text(json.dumps(out,separators=(',',':')))
 print('Public edge group candidates',len(out),flush=True)
