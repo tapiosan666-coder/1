@@ -9,10 +9,15 @@ const ATTACH_BUDGET_US := 850
 var pending_sites: Array[Dictionary]=[]
 var requested: Dictionary={}
 var ready_meshes: Dictionary={}
+var fitted_programs: Dictionary={}
+
+func program_path(key:String)->String:
+ return fitted_programs.get(key,SERVICES+key+".res")
 var scanned := false
 var next_service_scan:=false
 
 func setup(scene:Node3D)->void:
+ fitted_programs=scene.read_json("res://assets/v40/density/retail/workshops/programs.json")
  super.setup(scene)
  if not cells.is_empty():
   var floors:Dictionary={}
@@ -32,7 +37,7 @@ func tile(p:Vector3)->Vector3i:
 
 func mesh_for(key:String)->Mesh:
  if ready_meshes.has(key):return ready_meshes[key]
- return load(SERVICES+key+".res") as Mesh
+ return load(program_path(key)) as Mesh
 
 func schedule(point:Vector3)->void:
  pending_sites.clear()
@@ -57,7 +62,7 @@ func schedule(point:Vector3)->void:
  for site:Dictionary in pending_sites:desired_meshes[site.program]=true
  for key:String in requested.keys():
   if not desired_meshes.has(key):
-   ImportQueueV40.abandon(SERVICES+key+".res")
+   ImportQueueV40.abandon(program_path(key))
    requested.erase(key)
  previous=point
 
@@ -65,7 +70,7 @@ func run_sites(deadline:int)->void:
  # Drain all completed requests, including obsolete requests after a cancelled
  # warp. Never access a pending resource through the blocking getter.
  for key:String in requested.keys():
-  var path:=SERVICES+key+".res"
+  var path:=program_path(key)
   var status:=ImportQueueV40.status(path)
   if status==ResourceLoader.THREAD_LOAD_IN_PROGRESS:continue
   if status==ResourceLoader.THREAD_LOAD_LOADED:ready_meshes[key]=ImportQueueV40.take(path)
@@ -84,7 +89,7 @@ func run_sites(deadline:int)->void:
     continue
    if not requested.has(key) and requested.size()<IN_FLIGHT:
     var began:=Time.get_ticks_usec()
-    var err:=ImportQueueV40.request(SERVICES+key+".res","Mesh")
+    var err:=ImportQueueV40.request(program_path(key),"Mesh")
     Budget.record_unit(&"request_service_mesh",began)
     if err==OK:requested[key]=true
     else:
@@ -103,7 +108,7 @@ func update_near()->void:
  for site in pending_sites:
   var key:String=site.program
   if requested.has(key):
-   ready_meshes[key]=ImportQueueV40.take_forced(SERVICES+key+".res")
+   ready_meshes[key]=ImportQueueV40.take_forced(program_path(key))
    requested.erase(key)
   install(site)
   collision_cache.clear()
@@ -136,6 +141,6 @@ func _walk_stream_step(_dt:float,deadline:int)->void:
 
 
 func _exit_tree()->void:
- for key:String in requested:ImportQueueV40.abandon(SERVICES+key+".res")
+ for key:String in requested:ImportQueueV40.abandon(program_path(key))
  requested.clear()
  ready_meshes.clear()

@@ -76,6 +76,8 @@ func plan(point: Vector3, facing: Vector3, arrival_only: bool) -> Array[Dictiona
  return result
 
 func part_path(id: String, index: int) -> String:
+ if index==0 and id in ["A1F-021","A1F-046","B1-010"]:
+  return "res://assets/v40/density/retail/legacy/"+id+"-00.scn"
  return DIRECTORY + id + "-%02d.scn"%index
 
 func finish_job(store: Dictionary, job: Dictionary) -> void:
