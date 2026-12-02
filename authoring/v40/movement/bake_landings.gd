@@ -56,6 +56,10 @@ func flight_masks(m:Dictionary,new:bool,cut:Dictionary):
   var terminal_y:=r if end>0.0 else 0.0
   prism(c,u,end*(h+.77)-1.05,end*(h+.77)+1.05,1.28,terminal_y-.08,terminal_y+.14)
   masks.back()["only_material"]="m39.res"
+  # An additional, separately batched projected marking sits exactly 1 mm over
+  # the floor (v30 m99, 1.44 x 0.30 m). It belongs to the retired threshold.
+  prism(c,u,end*(h+1.65)-.23,end*(h+1.65)+.23,.78,terminal_y-.006,terminal_y+.008)
+  masks.back()["only_material"]="m99.res"
  # Upper shaft perimeter including the accessible flared end on the original plan.
  prism(c,u,-h-1.58,h+1.58,1.48,r+.035,r+1.34)
  # Original below-floor truss noses can project into the repaired shaft.
@@ -97,6 +101,10 @@ func bake()->void:
  if FileAccess.file_exists(old_slots):
   for slot:Dictionary in read_json(old_slots):
    prism(Vector3(slot.c[0],slot.y,slot.c[1]), Vector3(slot.u[0],0,slot.u[1]),-float(slot.half_length)-.18,float(slot.half_length)+.18,float(slot.half_width)+.28,.04,1.32)
+   for end:float in [-1.,1.]:
+    var mark_c:=end*(float(slot.half_length)+.10)
+    prism(Vector3(slot.c[0],slot.y,slot.c[1]),Vector3(slot.u[0],0,slot.u[1]),mark_c-.23,mark_c+.23,.78,-.006,.008)
+    masks.back()["only_material"]="m99.res"
   # The three never-built roof pairs had one shared transverse railing
   # extending BETWEEN the two slots. Remove both end caps across that seam.
   var historic:Array=read_json(old_slots)
@@ -340,7 +348,10 @@ func trim_arrays(arr:Array,xf:Transform3D,relevant:Array,material_name:String=""
   var hit:=false
   for m:Dictionary in selections:
    if m.has("only_material") and m.only_material!=material_name:continue
-   if m.has("preserve_levels"):
+   # The glazing shoe (m57) has a horizontal underside at the original floor
+   # height. It is still part of the retired casing even when exactly coplanar
+   # with a new public slab. Other actual slab/finish faces remain protected.
+   if m.has("preserve_levels") and material_name!="m57.res":
     var top:=maxf(a.y,maxf(b.y,c.y))
     var bottom:=minf(a.y,minf(b.y,c.y))
     var is_floor:=false

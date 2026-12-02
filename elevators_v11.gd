@@ -6,6 +6,7 @@ var font:Font
 var panel_meshes:Dictionary={}
 var surface_shapes:Dictionary={}
 var cabin_displays:Dictionary={}
+var headhouse_finish:=StandardMaterial3D.new()
 
 func shared_box(size:Vector3,material:Material) -> BoxMesh:
  var k:=[size,material]
@@ -56,6 +57,8 @@ func boxnode(size:Vector3,pos:Vector3,material:Material,parent:Node3D,collision:
   col.shape=surface_shapes[size];col.position=pos;parent.add_child(col)
 func setup(data:Array,p:CharacterBody3D,materials:Dictionary,f:Font)->void:
  player=p;mats=materials;font=f
+ headhouse_finish.albedo_color=Color("#b5c0bb");headhouse_finish.roughness=.76;headhouse_finish.metallic=.12
+ add_child(preload("res://assets/v40/stream/lift_stair_guards.scn").instantiate())
  for d:Dictionary in data:
   var n=Vector3(d.inside[0],0,d.inside[1]);var u=Vector3(d.u[0],0,d.u[1]);var tangent=Vector3(-n.z,0,n.x)
   var car=AnimatableBody3D.new();car.name="Cabin_"+d.id;car.sync_to_physics=false;car.position=Vector3(d.center[0],d.stops[1].y if d.stops.size()==5 else d.stops[0].y,d.center[2]);car.basis=Basis(tangent,Vector3.UP,n);car.collision_layer=1;add_child(car)
@@ -98,7 +101,10 @@ func build_shaft(d:Dictionary,tangent:Vector3,n:Vector3)->void:
  # Its underside meets the full-height walls, above the highest cabin roof.
  var cover_front:=front-.14
  var cover_back:=back+.20
- boxnode(Vector3(w+.40,.14,cover_back-cover_front),Vector3(0.,high+.07,(cover_front+cover_back)*.5),mats.metal,body,true,"ShaftRoof")
+ boxnode(Vector3(w+.40,.14,cover_back-cover_front),Vector3(0.,high+.07,(cover_front+cover_back)*.5),headhouse_finish,body,true,"ShaftRoof")
+ # Standing seams catch daylight and make the roof legible above the shaft.
+ for fraction:float in [-.30,0.,.30]:
+  boxnode(Vector3(.038,.045,cover_back-cover_front),Vector3(fraction*w,high+.161,(cover_front+cover_back)*.5),headhouse_finish,body,false,"RoofSeam")
  var clear:float=d.door_width
  for side in [-1,1]:boxnode(Vector3((w-clear)*.5,high-low,.20),Vector3(side*(w+clear)*.25,(high+low)*.5,front),mats.wall_taupe,body)
  for i in range(d.stops.size()):
