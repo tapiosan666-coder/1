@@ -21,3 +21,16 @@ godot --headless --fixed-fps 60 --path . --script res://authoring/v42/commons/ve
 ## Reassess the floor plan
 
 `plan.py` samples the public navigation floor of all 15 levels against store plots, route corridors, historic and active escalator positions, real staff and customer entrances, designated event areas and 5,000 search movements. It requires Shapely 2.x. Re-plan against the frozen v41 base collisions so the proposed installations cannot exclude their own locations. Run `survey.gd -- candidates.json supported.json` from Godot, passing absolute paths, then `select_sites.py WORKDIR`. The special B1 market uses the existing wall rails and island fittings. Roof installation sites avoid the unapproved structural area. `verify.gd` checks the resulting scenes together with all nearby released geometry, and emits per-site and per-activity results. The walking tests cover a local 2.1 m customer crossing at each installation.
+
+## C basement gift atelier
+
+The west service corridor opposite CB1-CW-1 and CB1-CW-2 has three fitted stations for tea and pastry samples, wrapping paper and ribbon, and parcel collection. They are attached to the visitor face of the 35.73 m retaining wall. Their individual lengths preserve the old furniture, the route to both storefronts and the standing space of nearby search target 79. Compile this finish after the base districts.
+
+```sh
+python authoring/v42/commons/gift_gallery.py "$workdir"
+godot --headless --path . --script res://authoring/v42/commons/bake_gifts.gd -- "$workdir"
+godot --headless --fixed-fps 60 --path . --script res://authoring/v42/commons/wall_survey.gd -- "$workdir/wall-datum.json"
+godot --headless --fixed-fps 60 --path . --script res://authoring/v42/commons/gifts_validate.gd -- "$workdir/gift-walk.json" "$workdir/gifts.json"
+```
+
+The enclosure survey samples every 0.5 m along the wall. The final verification moves the real player capsule along the hall in both directions, tests the three browsing faces and sweeps registered logistics, customer, search-target and doorway spaces against the added cases.

@@ -53,7 +53,7 @@ for asset in read('source/v16/commons.json')['instances']:
     rows.append(row)
 for site in read('assets/v42/walks/stops.json'):
     clip={'A_2F_045':'atelier','A_2F_046':'paper-pages','A_2F_047':'public-tables',
-          'B_B1_109':'market-paper','B_3F_149':'atelier','C_B1_175':'paper-pages'}.get(site['id'])
+          'B_B1_109':'market-paper','B_3F_149':'atelier','C_B1_175':'paper-pages','C_B1_GIFT_PAPER':'paper-pages'}.get(site['id'])
     if clip:rows.append({'id':site['id'],'p':site['look'],'clip':clip,'r':10})
 for r in rows:
     assert len(r['p'])==3

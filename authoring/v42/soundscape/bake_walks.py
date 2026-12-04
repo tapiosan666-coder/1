@@ -22,6 +22,8 @@ entries=[
 out=[]
 for id,name,note in entries:
  s=sites[id];out.append(dict(id=id,name=name,note=note,stand=s['stand'],look=[s['x'],round(s['y']+1.38,3),s['z']],wing=s['wing'],floor=s['floor']))
+gift=json.loads((p/'authoring/v42/commons/gift-stop.json').read_text())
+out.append(dict(gift,name='贈りもの仕立て・紙と結び',note='お茶と器の見本を過ぎると、包装紙とリボンを選ぶ仕立て台がある。受け取りはもう少し先。'))
 terrace=json.loads((p/'assets/v42/gardens/plan.json').read_text())['destinations'][0]['xz']
 out.append(dict(id='C1-RAINCOURT',name='雨庭の木陰テラス',note='三方からの園路がテラスで合流する。振り返ると、植え込み越しに歩いてきた道が見える。',stand=[terrace[0],.795,terrace[1]],look=[46,1.32,-333],wing='C',floor='1F'))
 (p/'assets/v42/walks/stops.json').write_text(json.dumps(out,ensure_ascii=False,separators=(',',':'))+'\n')

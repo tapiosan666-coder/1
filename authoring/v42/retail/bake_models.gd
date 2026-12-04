@@ -9,9 +9,10 @@ func _initialize()->void:
 	var im:=Image.load_from_file(args[2])
 	if im==null:quit(2);return
 	im.generate_mipmaps()
+	# BC7 preserves small printed type and uploads every mip without a runtime WebP decode.
 	var printed:=PortableCompressedTexture2D.new()
 	printed.set_keep_compressed_buffer(true)
-	printed.create_from_image(im,PortableCompressedTexture2D.COMPRESSION_MODE_LOSSY,false,.94)
+	printed.create_from_image(im,PortableCompressedTexture2D.COMPRESSION_MODE_BPTC)
 	if ResourceSaver.save(printed,"res://assets/v42/retail/products.res",ResourceSaver.FLAG_COMPRESS)!=OK:quit(2);return
 	var label:=StandardMaterial3D.new()
 	label.albedo_texture=load("res://assets/v42/retail/products.res")
@@ -22,7 +23,7 @@ func _initialize()->void:
 	paper.generate_mipmaps()
 	var print_atlas:=PortableCompressedTexture2D.new()
 	print_atlas.set_keep_compressed_buffer(true)
-	print_atlas.create_from_image(paper,PortableCompressedTexture2D.COMPRESSION_MODE_LOSSY,false,.94)
+	print_atlas.create_from_image(paper,PortableCompressedTexture2D.COMPRESSION_MODE_BPTC)
 	if ResourceSaver.save(print_atlas,"res://assets/v42/retail/wraps.res",ResourceSaver.FLAG_COMPRESS)!=OK:quit(2);return
 	var stock:=StandardMaterial3D.new()
 	stock.albedo_texture=load("res://assets/v42/retail/wraps.res")

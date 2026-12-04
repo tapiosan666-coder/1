@@ -10,9 +10,10 @@ func _initialize()->void:
 	var args:=OS.get_cmdline_user_args()
 	var im:=Image.load_from_file(args[0].path_join("identities.png"))
 	im.generate_mipmaps()
+	# BC7 preserves small printed type and uploads every mip without a runtime WebP decode.
 	var tex:=PortableCompressedTexture2D.new()
 	tex.set_keep_compressed_buffer(true)
-	tex.create_from_image(im,PortableCompressedTexture2D.COMPRESSION_MODE_LOSSY,false,.93)
+	tex.create_from_image(im,PortableCompressedTexture2D.COMPRESSION_MODE_BPTC)
 	if ResourceSaver.save(tex,OUT+"stockrooms.res",ResourceSaver.FLAG_COMPRESS)!=OK:return fail("ticket atlas")
 	plate_material=StandardMaterial3D.new()
 	plate_material.albedo_texture=load(OUT+"stockrooms.res")
