@@ -118,7 +118,9 @@ func build_fair()->void:
    8781:replace_geometry(node,lower_ceramic_joinery(node.multimesh.mesh))
    8954:replace_geometry(node,designs.market_entry)
   if no==8783:ceramic_roof=node
-  if no>=8735 and no<=8790:gather_collision(node)
+  # Loose sweets, dishes and cookware sit on a solid top. Keep the structure,
+  # counters, display glazing and joinery in collision, not thousands of food faces.
+  if no in [8735,8737,8738,8739,8740,8774,8776,8777,8778,8779,8781,8782,8783]:gather_collision(node)
   if no==8954:
    var body:=booth_rows.filter(func(x):return x.name==&"V22-AICHI-ENTRY-PORTAL")[0] as StaticBody3D
    var pose:Transform3D=body.global_transform.affine_inverse()*node.global_transform*node.multimesh.get_instance_transform(0)
@@ -130,12 +132,20 @@ func build_fair()->void:
  frame.visibility_range_end=ceramic_roof.visibility_range_end
  replace_geometry(frame,designs.market_frame)
  gather_collision(frame)
+ var booth_types:={}
+ var design:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://source/v25/commons.json"))
+ for place:Dictionary in design.instances:booth_types[place.id]=place.model
+ var shared:={}
  for body in booth_rows:
-  var collision:=ConcavePolygonShape3D.new()
-  var faces:PackedVector3Array=collected[body]
-  assert(faces.size()>20)
-  collision.set_faces(faces);collision.backface_collision=true
-  body.find_children("*","CollisionShape3D",true,false)[0].shape=collision
+  var type_:String=booth_types.get(str(body.name),str(body.name))
+  if not shared.has(type_):
+   var collision:=ConcavePolygonShape3D.new()
+   var faces:PackedVector3Array=collected[body]
+   assert(faces.size()>20)
+   collision.set_faces(faces);collision.backface_collision=true
+   shared[type_]=collision
+  body.find_children("*","CollisionShape3D",true,false)[0].shape=shared[type_]
+ print("Fair booth and portal physics shapes ",shared.size())
  for node in fair.find_children("*","MeshInstance3D",true,false):
   var no:=int(str(node.name).get_slice("_",2))
   if no>=8970 and no<=8978:
