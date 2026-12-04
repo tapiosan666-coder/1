@@ -67,10 +67,14 @@ def make(scratch):
         b=bounds.get(prod['model']);radius=max(math.hypot(px,pz)for px in (b['min'][0],b['max'][0]) for pz in (b['min'][2],b['max'][2]))*prod['scale'] if b else .31
         occupied[h['id']].append(Point(x,z).buffer(radius+.013))
     supports=raised_tops()
-    tiles=defaultdict(lambda:defaultdict(bytearray));origin={};summ=[]
+    tiles=defaultdict(lambda:defaultdict(bytearray));origin={};summ=[];furniture=defaultdict(list)
+    library=scratch/'produce-library';library.mkdir(exist_ok=True)
+    for variation in range(4):
+        design=Goods('food',variation%3);produce_boxes(design,supports[.3775],variation)
+        write_mesh(library/f'produce-case-{variation}.bin',design.data)
     for h in original:
         if h['id'] not in fitted:continue
-        seed=ident(h['id'])%23;g=Goods('food',seed%3);produce_boxes(g,supports[.3775],seed)
+        seed=ident(h['id'])%23;g=Goods('food',seed%3)
         blocked=unary_union(occupied[h['id']])
         count=0
         for row,z in enumerate([-.299,-.188,.188,.299]):
@@ -82,6 +86,7 @@ def make(scratch):
         # Assets use +Z toward the customer and one authored local datum for both tiers.
         x,y,z=h['p'];yaw=math.atan2(h['n'][0],h['n'][1]);cell=(h['wing'],h['floor'],math.floor(x/32),math.floor(z/32))
         origin[cell]=np.array(((cell[2]+.5)*32,y,(cell[3]+.5)*32))
+        furniture['crop_%s_%s_%s_%s'%cell].append([seed%4,x,y,z,yaw,h['scale_x'],h['scale']])
         for arr in g.data.values():
             from interiors import DT
             a=np.frombuffer(arr,DT);a['p']*=np.array((h['scale_x'],h['scale'],h['scale']))
@@ -92,4 +97,5 @@ def make(scratch):
         name='crop_%s_%s_%s_%s'%cell;write_mesh(folder/(name+'.bin'),parts);rows.append([name,*origin[cell]])
     (scratch/'produce-cells.json').write_text(json.dumps(rows))
     (scratch/'produce-proof.json').write_text(json.dumps(summ))
+    (scratch/'produce-instances.json').write_text(json.dumps(furniture))
 if __name__=='__main__':make(Path(sys.argv[1]))

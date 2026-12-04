@@ -3,6 +3,8 @@ extends "res://authoring/v43/retail/bake.gd"
 const NEW:="res://assets/v44/retail/"
 var mats:Array[Material]
 var stats:Dictionary={}
+var crate_models:Dictionary={}
+var crate_instances:Dictionary={}
 
 func print_material(label:String) -> Material:
 	var image:=Image.load_from_file(scratch.path_join(label+".png"))
@@ -71,6 +73,37 @@ func replace_stock() -> bool:
 		if not save_finish(mesh,path):return false
 	return true
 
+func crate_library() -> bool:
+	crate_instances=JSON.parse_string(FileAccess.get_file_as_string(scratch.path_join("produce-instances.json")))
+	for design in 4:
+		var mesh:=model(scratch.path_join("produce-library/produce-case-%d.bin"%design),true)
+		var dest:=NEW+"produce-case-%d.res"%design
+		if not mesh or not save_finish(mesh,dest):return false
+		crate_models[design]=load(dest)
+	return true
+
+func fit_crates(scene:Node3D,label:String,world_box:AABB) -> AABB:
+	var grouped:Dictionary={}
+	for slot:Array in crate_instances.get(label,[]):
+		var i:=int(slot[0]);var xf:=Transform3D(Basis(Vector3.UP,slot[4]).scaled_local(Vector3(slot[5],slot[6],slot[6])),Vector3(slot[1],slot[2],slot[3]))
+		if not grouped.has(i):grouped[i]=[]
+		grouped[i].append(xf)
+	for i:int in grouped:
+		var copies:Array=grouped[i]
+		var multi:=MultiMesh.new();multi.transform_format=MultiMesh.TRANSFORM_3D;multi.mesh=crate_models[i]
+		multi.instance_count=copies.size()
+		var box:AABB
+		for k in copies.size():
+			var tr:Transform3D=copies[k];multi.set_instance_transform(k,tr)
+			var part:AABB=tr*multi.mesh.get_aabb()
+			box=part if k==0 else box.merge(part)
+		multi.custom_aabb=box
+		var mm:=MultiMeshInstance3D.new();mm.name="VegetableTrays%d"%i;mm.multimesh=multi
+		mm.custom_aabb=box;mm.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		scene.add_child(mm);mm.owner=scene
+		world_box=world_box.merge(box)
+	return world_box
+
 func _initialize()->void:
 	var args:=OS.get_cmdline_user_args()
 	scratch=args[0]
@@ -94,6 +127,8 @@ func _initialize()->void:
 		var data:=FileAccess.open(scratch.path_join("stock-baked.json"),FileAccess.WRITE)
 		data.store_string(JSON.stringify(stats));data.close()
 		print("V44 RESTOCK ",stats.size());quit();return
+	if tag=="produce" and not crate_library():
+		quit(9);return
 	var index:Array=[]
 	var cells:Array=JSON.parse_string(FileAccess.get_file_as_string(scratch.path_join(tag+"-cells.json")))
 	for row:Array in cells:
@@ -106,9 +141,10 @@ func _initialize()->void:
 		layer.mesh=mesh;layer.position=Vector3(row[1],row[2],row[3])
 		layer.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		scene.add_child(layer);layer.owner=scene
+		var bounds:=layer.transform*mesh.get_aabb()
+		if tag=="produce":bounds=fit_crates(scene,label,bounds)
 		var packed:=PackedScene.new();var ok:=packed.pack(scene)
-		var bounds:=mesh.get_aabb()
-		var centre:Vector3=layer.position+bounds.get_center()
+		var centre:Vector3=bounds.get_center()
 		var extent:=Vector2(bounds.size.x,bounds.size.z).length()*.5
 		index.append([path,centre.x,centre.y,centre.z,extent,bounds.size.y*.5,3.0])
 		scene.free()

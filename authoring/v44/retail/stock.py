@@ -148,7 +148,8 @@ def double_shelf(g,edition,faces):
 def make(scratch):
     survey=scratch/'shop-kits.json'
     if not survey.exists():survey=Path(__file__).with_name('v43-stock-surfaces.json')
-    source=json.loads(survey.read_text())
+    source=json.loads(Path(__file__).with_name("v43-stock-surfaces.json").read_text())
+    source.update(json.loads(survey.read_text()))
     output=scratch/'native-stock';output.mkdir(exist_ok=True)
     report={}
     for name,info in source.items():
