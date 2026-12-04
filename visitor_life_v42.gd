@@ -16,10 +16,12 @@ const STUDIO:=["field","atelier","harbor"]
 const BODY_WIDTH:={"counterlead":1.04,"courier":.95,"curator":1.032,"provisioner":1.085,"stockhand":1.06,"ceramist":.972}
 const ACTION:={"serve":9,"stock":8,"eat":12,"order":11,"guide":10,"rest":3,"browse":2,"talk":6,"watch":0}
 const DURATION:={"serve":17.,"stock":10.,"eat":22.,"order":8.,"guide":9.,"rest":30.,"browse":8.,"talk":18.,"watch":11.}
-const TourData:=preload("res://assets/v43/life/timetable.gd")
+const TourData:=preload("res://assets/v44/life/timetable.gd")
 const VISITS_PATH:="res://assets/v43/life/visits.json"
-const TOUR_PATH:="res://assets/v43/life/tours.json"
+const TOUR_PATH:="res://assets/v44/life/tours.json"
 var trips:=TourData.new()
+var passing:=preload("res://assets/v44/life/passing.gd").new()
+var last_passing:=-3.
 var trips_pending:=false
 var trips_ready:=false
 var game
@@ -96,9 +98,10 @@ func sector(key:Vector2i)->Array:
   var a:=v(row[3]);var b:=v(row[4]);var seed_value:int=row[6]
   var distance:=a.distance_to(b)
   var travel:=distance/(.82+float(seed_value%26)*.01)
-  var activity:=str(row[1]);var street:=not str(row[2]) in STUDIO
+  var activity:=str(row[1]);var outfit:String=trips.edition(str(row[0]),str(row[2]),seed_value)
+  var street:=not outfit in STUDIO and not outfit in TourData.TAILORED
   var scale_value:=1. if activity in ["eat","rest"] else (.92+float(seed_value%105)*.001)
-  var d:={"id":str(row[0]),"role":activity,"model":trips.edition(str(row[0]),str(row[2]),seed_value),"a":a,"b":b,
+  var d:={"id":str(row[0]),"role":activity,"model":outfit,"a":a,"b":b,
    "yaw":float(row[5]),"seed":seed_value,"fair":bool(row[7]),"clip":int(ACTION[activity]),
    "travel":travel,"length":distance,"walk_yaw":atan2(a.x-b.x,a.z-b.z),
    "duration":DURATION[activity]+float(seed_value%73)*.1,"scale":scale_value,
@@ -135,9 +138,10 @@ func refresh(eye:Vector3,fair:bool,forward:Vector3)->void:
  # resident; both selection and LOD use their current position at this clock.
  for idx:int in trip_ids:
   var row:=trips.prepared(idx)
-  if absf(row.a.y-eye.y)>7.4:continue
+  if eye.y<row.bounds.position.y-7.4 or eye.y>row.bounds.end.y+7.4:continue
   var at:Vector3=trips.pose(row,clock-float(held.get(row.id,0.)))[0]
   var height:=absf(at.y-eye.y)
+  if height>7.4:continue
   var dist:=Vector2(at.x-eye.x,at.z-eye.z).length_squared()
   var max_dist:=ADJACENT_RANGE if height>3.3 else RANGE
   if dist>max_dist*max_dist:continue
@@ -206,6 +210,8 @@ func update_layout(eye:Vector3)->void:
   var slot:int=counts.get(kind,0);counts[kind]=slot+1;drawn+=1
   d["render_lod"]="far" if kind.ends_with("-far") else "mid" if kind.ends_with("-mid") else "near";d["mm"]=instances[kind].multimesh;d["slot"]=slot;drawable.append(d)
   var cell_bounds:AABB=d.bounds
+  if d.role=="shopping_trip":
+   cell_bounds=AABB(d.b-Vector3(3.,1.5,3.),Vector3(6.,5.,6.))
   bounds[kind]=cell_bounds if not bounds.has(kind) else bounds[kind].merge(cell_bounds)
  batches=counts.size()
  for key:String in instances:
@@ -232,6 +238,8 @@ func render_visitors(eye:Vector3,dt:float)->void:
   # update ten times a second. The schema never creates one Node per shopper.
   if d.render_lod=="far" and not far_tick and last_mid>=0.:continue
   if d.render_lod!="far" and not middle_tick and dist>=21.:continue
+  var advance:=clampf(clock-float(d.get("sample_clock",clock)),0.,.25) if dt>0. else 0.
+  d["sample_clock"]=clock
   var walk:float=d.travel;var dwell:float=d.duration;var seed_value:int=d.seed
   var pause:=2.4+float(seed_value%47)*.1;var turn:=.67
   var state_time:=clock+float(seed_value%4639)*.019-float(held.get(id,0.))
@@ -245,7 +253,7 @@ func render_visitors(eye:Vector3,dt:float)->void:
    pos=sample[0];angle=sample[1];clip=sample[2];phase=sample[3];rate=sample[4]
    var to_eye:=eye-pos
    if clip==1 and absf(to_eye.y)<1.7 and Vector2(to_eye.x,to_eye.z).length_squared()<1.0 and Vector3(-sin(angle),0,-cos(angle)).dot(to_eye)>.1:
-    held[id]=float(held.get(id,0.))+dt;clip=0;phase=0.;rate=.21
+    held[id]=float(held.get(id,0.))+advance;clip=0;phase=0.;rate=.21
   elif walk>.15:
    var cycle:=walk*2.+turn*4.+dwell+pause
    var t:=fposmod(state_time,cycle)
@@ -276,7 +284,7 @@ func render_visitors(eye:Vector3,dt:float)->void:
     var heading:=Vector3(-sin(angle),0,-cos(angle));var delta:=eye-pos
     var yield_to_player:=absf(delta.y)<1.8 and Vector2(delta.x,delta.z).length_squared()<1.18 and heading.dot(delta)>.15
     if yield_to_player:
-     held[id]=float(held.get(id,0.))+dt;clip=0
+     held[id]=float(held.get(id,0.))+advance;clip=0
     else:
      var step_length:float=Gait.CYCLE_METRES*float(d.scale)
      clip=1;phase=fposmod(float(d.length)*traveled/step_length,1.)
@@ -289,6 +297,20 @@ func render_visitors(eye:Vector3,dt:float)->void:
    var dial:=Vector2(19.153-pos.x,-.423-pos.z)
    if dial.length_squared()<260.:
     angle=lerp_angle(angle,atan2(-dial.x,-dial.y),clock_glance*.76)
+  d["last_clip"]=clip
+  d["facing"]=Vector3(-sin(angle),0.,-cos(angle))
+  d["base_pos"]=pos
+  if clip==1 and d.get("wait_for_person",false):
+   held[id]=float(held.get(id,0.))+advance;clip=0;rate=.20;phase=fposmod(clock*rate,1.)
+  var shift:Vector3=d.get("passing_offset",Vector3.ZERO)
+  shift=shift.move_toward(d.get("passing_target",Vector3.ZERO) if d.last_clip==1 else Vector3.ZERO,advance*1.7)
+  d["passing_offset"]=shift
+  pos+=shift
+  d["ground_pos"]=pos
+  if d.model in STUDIO and clip>=8:
+   clip=3 if clip==12 else 6 if clip in [9,11] else 2
+  if clip in [3,12] and d.model in TourData.TAILORED:
+   pos+=Vector3(-sin(angle),0,-cos(angle))*.4163*float(d.scale)
   if clip==3 and d.model in STUDIO:
    pos+=Vector3(-sin(angle),0,-cos(angle))*STUDIO_SEAT_HIP_OFFSET*float(d.scale)
   var build:float=BODY_WIDTH.get(d.model,1.)
@@ -296,6 +318,19 @@ func render_visitors(eye:Vector3,dt:float)->void:
   if record_performance_poses:inspected_poses[id]=[pos,clip,phase]
   mm.set_instance_transform(slot,xf)
   mm.set_instance_custom_data(slot,Color(clip,fposmod(phase-clock*rate,1.),rate,float(seed_value%997)/997.))
+func _physics_process(_dt:float)->void:
+ if not enabled or not is_instance_valid(game) or not is_instance_valid(game.player) or clock-last_passing<.125:return
+ last_passing=clock
+ var ignore:Array[RID]=[game.player.get_rid()]
+ passing.update(drawable,game.player.global_position,get_world_3d().direct_space_state,ignore)
+func sensed_at(door:Node3D,trigger_radius:float)->bool:
+ if not enabled or not is_instance_valid(game) or not is_instance_valid(game.player):return false
+ if door.global_position.distance_squared_to(game.player.global_position)>85.*85.:return false
+ for row:Dictionary in drawable:
+  if row.role!="shopping_trip" or not row.has("ground_pos"):continue
+  var p:=door.to_local(row.ground_pos)
+  if absf(p.y)<1.8 and absf(p.x)<2.9 and absf(p.z)<trigger_radius:return true
+ return false
 func _process(dt:float)->void:
  if not is_instance_valid(game) or not is_instance_valid(game.player):return
  if not is_instance_valid(game.shoppers_v18):return
@@ -331,5 +366,6 @@ func snapshot()->Dictionary:
  return {"registered":registered,"enabled":enabled,"visible":drawn,"near":near_count,"mid":mid_count,"far":far_count,
   "local_registered":registered-trips.routes.size(),"trip_registered":trips.routes.size(),
   "trip_drawn":drawable.filter(func(r):return r.role=="shopping_trip").size(),"detailed_simulated":drawable.size(),
+  "passing_pairs_sampled":passing.observed_pairs,"sidestep_decisions":passing.sidesteps,"yield_decisions":passing.yielded,
   "adjacent":adjacent_count,"batches":batches,"animated":drawn,"costumes_resident":meshes.size(),
   "lod_radius_m":RANGE,"max_manager_usec":peak_usec,"sample_ids":view_ids.slice(0,8)}

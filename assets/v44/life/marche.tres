@@ -1,0 +1,12 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/v44/life/portrait.gdshader" id="1_xoc4i"]
+[ext_resource type="Texture2D" path="res://assets/v44/life/gestures.res" id="2_kigxf"]
+[ext_resource type="Texture2D" path="res://assets/v44/life/marche-atlas.res" id="3_poq2w"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_xoc4i")
+shader_parameter/pose_palette = ExtResource("2_kigxf")
+shader_parameter/tailoring = ExtResource("3_poq2w")
+shader_parameter/mall_time = null

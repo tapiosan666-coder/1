@@ -10,6 +10,7 @@ var cycles:int=0
 var previous_open:bool=false
 var actors:Array=[]
 var sense_npcs:bool=true
+var visitors:Node
 func _physics_process(delta:float)->void:
  if player==null:return
  var p:Vector3=to_local(player.global_position)
@@ -19,6 +20,9 @@ func _physics_process(delta:float)->void:
    if not is_instance_valid(actor)or not actor.is_visible_in_tree():continue
    var q:Vector3=to_local(actor.global_position)
    if absf(q.x)<3.2 and absf(q.z)<trigger_radius and absf(q.y)<2.5:detected=true;break
+ if sense_npcs and not detected:
+  if not is_instance_valid(visitors) and is_inside_tree():visitors=player.get_parent().get_node_or_null("VisitorLifeV42")
+  if is_instance_valid(visitors):detected=visitors.sensed_at(self,trigger_radius)
  if detected or force_open:hold=1.8
  else:hold=maxf(0.,hold-delta)
  var target:float=1. if hold>0. else 0.
