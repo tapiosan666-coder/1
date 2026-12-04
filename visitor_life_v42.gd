@@ -9,6 +9,9 @@ const ADJACENT_RANGE:=36.0
 const LIMIT:=52
 const CELL:=32.
 const Gait:=preload("res://shopper_gait_v40.gd")
+# The studio SitIdle clip plants the feet at its root. Its seated hip joints
+# lie 0.4015 m behind that origin throughout the 12 baked animation samples.
+const STUDIO_SEAT_HIP_OFFSET:=.4015
 const STUDIO:=["field","atelier","harbor"]
 const ACTION:={"serve":9,"stock":8,"eat":12,"order":11,"guide":10,"rest":3,"browse":2,"talk":6,"watch":0}
 const DURATION:={"serve":17.,"stock":10.,"eat":22.,"order":8.,"guide":9.,"rest":30.,"browse":8.,"talk":18.,"watch":11.}
@@ -235,6 +238,8 @@ func render_visitors(eye:Vector3,dt:float)->void:
    var dial:=Vector2(19.153-pos.x,-.423-pos.z)
    if dial.length_squared()<260.:
     angle=lerp_angle(angle,atan2(-dial.x,-dial.y),clock_glance*.76)
+  if clip==3 and d.model in STUDIO:
+   pos+=Vector3(-sin(angle),0,-cos(angle))*STUDIO_SEAT_HIP_OFFSET*float(d.scale)
   var xf:=Transform3D(Basis(Vector3.UP,angle+float(d.model_yaw)).scaled(Vector3.ONE*float(d.scale)),pos)
   if record_performance_poses:inspected_poses[id]=[pos,clip,phase]
   mm.set_instance_transform(slot,xf)

@@ -63,6 +63,7 @@ func despawn(actor) -> void:
  if not staged.has(id):
   states[id] = state_of(actor)
  staged.erase(id)
+ release_seat(actor)
  actors.erase(actor)
  # Clearing interaction and visibility is immediate; detach/free expensive rigs one per frame.
  actor.name="RetiringShopper_"+str(actor.get_instance_id());actor.enabled=false
@@ -85,21 +86,40 @@ func seat_for(id:String)->PhysicsBody3D:
   return node
  return null
 
+# Remove the exception while both physics bodies still exist. A streamed seat
+# can leave the tree before the shopper is retired, or survive a quick F12 toggle.
+func release_seat(actor:PhysicsBody3D)->void:
+ if not actor.has_meta("streamed_seat"):return
+ var seat_ref:WeakRef=actor.get_meta("streamed_seat")
+ actor.remove_meta("streamed_seat")
+ var seat:=seat_ref.get_ref() as PhysicsBody3D
+ if not is_instance_valid(seat):return
+ var detach:=actor.remove_collision_exception_with.bind(seat)
+ if seat.tree_exiting.is_connected(detach):
+  seat.tree_exiting.disconnect(detach)
+  actor.remove_collision_exception_with(seat)
+
 func spawn_shopper(d: Dictionary, pre_stage: bool) -> void:
  var id:=str(d.id)
  var actor=retiring_people.get(id)
- if is_instance_valid(actor):
+ var reused:=is_instance_valid(actor)
+ if reused:
   # A quick F12 cycle or return trip can reclaim the same original body before its disposal slice.
   retired_actors.erase(actor);retiring_people.erase(id)
   actor.name=id;actor.enabled=true;actor.add_to_group("mall_shopper");actor.show()
   actor.collision_layer=4;actor.collision_mask=5;actor.set_physics_process(true)
-  if d.get("seat_body")!=null:
-   var seat:=seat_for(str(d.seat_body))
-   if seat!=null and not seat in actor.get_collision_exceptions():actor.add_collision_exception_with(seat)
  else:
   actor=ShopperActor.new()
   add_child(actor)
   actor.setup_streamed(game,d,true)
+ if d.get("seat_body")!=null:
+  var seat:=seat_for(str(d.seat_body))
+  if seat!=null:
+   # A fresh actor registers its seat during setup_streamed.
+   if reused:actor.add_collision_exception_with(seat)
+   var detach:=Callable(actor,"remove_collision_exception_with").bind(seat)
+   seat.tree_exiting.connect(detach,CONNECT_ONE_SHOT)
+   actor.set_meta("streamed_seat",weakref(seat))
  actor.frozen=frozen
  if states.has(id):
   var saved: Dictionary = states[id]
