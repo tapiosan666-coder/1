@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/v43/resort/water.gdshader" id="1_oc6kq"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_oc6kq")
+shader_parameter/shallows = null
+shader_parameter/depths = null

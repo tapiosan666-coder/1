@@ -1,7 +1,7 @@
 extends Node3D
 ## Ambient occupants are tied to surveyed counters, shelves, seats and companions.
 ## They have no scan IDs, save records or collision bodies. Offscreen residents
-## are only a timetable and a pair of points in the immutable district catalog.
+## are a deterministic timetable. Shopping trips visit real shops and plazas.
 const ROOT:="res://assets/v42/life/"
 const Stream:=preload("res://resource_queue_v40.gd")
 const RANGE:=68.0
@@ -13,8 +13,15 @@ const Gait:=preload("res://shopper_gait_v40.gd")
 # lie 0.4015 m behind that origin throughout the 12 baked animation samples.
 const STUDIO_SEAT_HIP_OFFSET:=.4015
 const STUDIO:=["field","atelier","harbor"]
+const BODY_WIDTH:={"counterlead":1.04,"courier":.95,"curator":1.032,"provisioner":1.085,"stockhand":1.06,"ceramist":.972}
 const ACTION:={"serve":9,"stock":8,"eat":12,"order":11,"guide":10,"rest":3,"browse":2,"talk":6,"watch":0}
 const DURATION:={"serve":17.,"stock":10.,"eat":22.,"order":8.,"guide":9.,"rest":30.,"browse":8.,"talk":18.,"watch":11.}
+const TourData:=preload("res://assets/v43/life/timetable.gd")
+const VISITS_PATH:="res://assets/v43/life/visits.json"
+const TOUR_PATH:="res://assets/v43/life/tours.json"
+var trips:=TourData.new()
+var trips_pending:=false
+var trips_ready:=false
 var game
 var day
 var catalog_ready:=false
@@ -35,8 +42,10 @@ var last_fair:=false
 var clock:=0.
 var last_scan:=-1.
 var last_mid:=-1.
+var last_far:=-1.
 var enabled:=false
 var near_count:=0
+var far_count:=0
 var mid_count:=0
 var adjacent_count:=0
 var drawn:=0
@@ -51,7 +60,7 @@ func setup(scene:Node)->void:
  name="VisitorLifeV42"
 func v(a:Array)->Vector3:return Vector3(a[0],a[1],a[2])
 func initialise()->void:
- var path:=ROOT+"visits.json"
+ var path:=VISITS_PATH
  if not catalog_pending:
   if Stream.request(path,"JSON")!=OK:
    push_error("Visitor timetable could not be requested");set_process(false)
@@ -66,6 +75,18 @@ func initialise()->void:
  registered=int(resource.data.registered)
  catalog_ready=true
 
+func load_tours()->void:
+ if not trips_pending:
+  trips_pending=Stream.request(TOUR_PATH,"JSON")==OK
+  return
+ if Stream.status(TOUR_PATH)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:return
+ var data:=Stream.take(TOUR_PATH) as JSON
+ trips_pending=false;trips_ready=true
+ if data==null:
+  push_error("Cross-store timetable unavailable");return
+ trips.load_rows(data.data)
+ registered+=trips.routes.size();last_anchor=Vector3.INF
+
 func sector(key:Vector2i)->Array:
  if sectors.has(key):return sectors[key]
  var cache:Array=[]
@@ -77,7 +98,7 @@ func sector(key:Vector2i)->Array:
   var travel:=distance/(.82+float(seed_value%26)*.01)
   var activity:=str(row[1]);var street:=not str(row[2]) in STUDIO
   var scale_value:=1. if activity in ["eat","rest"] else (.92+float(seed_value%105)*.001)
-  var d:={"id":str(row[0]),"role":activity,"model":str(row[2]),"a":a,"b":b,
+  var d:={"id":str(row[0]),"role":activity,"model":trips.edition(str(row[0]),str(row[2]),seed_value),"a":a,"b":b,
    "yaw":float(row[5]),"seed":seed_value,"fair":bool(row[7]),"clip":int(ACTION[activity]),
    "travel":travel,"length":distance,"walk_yaw":atan2(a.x-b.x,a.z-b.z),
    "duration":DURATION[activity]+float(seed_value%73)*.1,"scale":scale_value,
@@ -91,10 +112,12 @@ func sector(key:Vector2i)->Array:
 func refresh(eye:Vector3,fair:bool,forward:Vector3)->void:
  var candidates:Array[Dictionary]=[]
  var center:=Vector2i(floori(eye.x/CELL),floori(eye.z/CELL))
+ var trip_ids:Dictionary={}
  # Keep the neighboring balcony alive over the atrium. Other floors have
  # zero representation; this pass touches only the few nearby spatial bins.
  for x in range(center.x-3,center.x+4):
   for z in range(center.y-3,center.y+4):
+   for trip_id:int in trips.bin_ids(x,z):trip_ids[trip_id]=true
    for row:Dictionary in sector(Vector2i(x,z)):
     if row.fair and not fair:continue
     var p:Vector3=row.b
@@ -108,6 +131,19 @@ func refresh(eye:Vector3,fair:bool,forward:Vector3)->void:
     if dist>15.*15. and forward.dot((p+Vector3.UP-eye).normalized())<-.20:continue
     row["weight"]=dist+height*height*3.5
     candidates.append(row)
+ # A cross-store route may intersect several bins. Sample once per nearby
+ # resident; both selection and LOD use their current position at this clock.
+ for idx:int in trip_ids:
+  var row:=trips.prepared(idx)
+  if absf(row.a.y-eye.y)>7.4:continue
+  var at:Vector3=trips.pose(row,clock-float(held.get(row.id,0.)))[0]
+  var height:=absf(at.y-eye.y)
+  var dist:=Vector2(at.x-eye.x,at.z-eye.z).length_squared()
+  var max_dist:=ADJACENT_RANGE if height>3.3 else RANGE
+  if dist>max_dist*max_dist:continue
+  if dist>225. and forward.dot((at+Vector3.UP-eye).normalized())<-.20:continue
+  row["b"]=at;row["weight"]=dist+height*height*3.5
+  candidates.append(row)
  candidates.sort_custom(func(a,b):return a.weight<b.weight)
  selected.clear()
  var detailed_budget:=5
@@ -116,18 +152,20 @@ func refresh(eye:Vector3,fair:bool,forward:Vector3)->void:
   selected.append(row)
   var close:bool=detailed_budget>0 and eye.distance_squared_to(row.b)<(16.*16. if row.get("quality","")=="near" else 13.*13.)
   if close:detailed_budget-=1
-  row["quality"]="near" if close else "mid"
-  var model:String=str(row.model)+("" if close else "-mid")
+  var far_limit:=38. if row.get("quality","")=="far" else 43.
+  var quality:="near" if close else "far" if eye.distance_squared_to(row.b)>far_limit*far_limit else "mid"
+  row["quality"]=quality
+  var model:String=str(row.model)+("" if close else "-"+quality)
   row["batch"]=model
   if not pending.has(model) and not meshes.has(model):
-   if Stream.request(ROOT+model+".res","ArrayMesh",false,ResourceLoader.CACHE_MODE_REUSE,Stream.NORMAL)==OK:pending[model]=true
+   if Stream.request(trips.mesh_path(model),"ArrayMesh",false,ResourceLoader.CACHE_MODE_REUSE,Stream.NORMAL)==OK:pending[model]=true
  # A teleport must not draw a stale group at the previous destination.
  for key in instances:
   instances[key].multimesh.visible_instance_count=0
- layout_dirty=true;last_anchor=eye;last_forward=forward;last_scan=clock;last_fair=fair;last_mid=-1.
+ layout_dirty=true;last_anchor=eye;last_forward=forward;last_scan=clock;last_fair=fair;last_mid=-1.;last_far=-1.
 func load_completed()->void:
  for model:String in pending.keys():
-  var path:=ROOT+model+".res"
+  var path:=trips.mesh_path(model)
   var state:=Stream.status(path)
   if state==ResourceLoader.THREAD_LOAD_IN_PROGRESS:continue
   pending.erase(model)
@@ -141,28 +179,32 @@ func load_completed()->void:
   mm.mesh=mesh;mm.instance_count=LIMIT;mm.visible_instance_count=0
   mi.multimesh=mm;mi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
   mi.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
-  add_child(mi);instances[model]=mi;mi.lod_bias=.58;last_mid=-1.;layout_dirty=true
+  add_child(mi);instances[model]=mi;mi.lod_bias=.58;last_mid=-1.;last_far=-1.;layout_dirty=true
   # Amortise activation of newly visible costume materials on a destination change.
   break
 
 func update_layout(eye:Vector3)->void:
  var counts:Dictionary={};var bounds:Dictionary={}
  drawable.clear()
- near_count=0;mid_count=0;adjacent_count=0;drawn=0;view_ids.clear()
+ near_count=0;mid_count=0;far_count=0;adjacent_count=0;drawn=0;view_ids.clear()
  for d:Dictionary in selected:
   var kind:String=d.batch
   if not instances.has(kind):
-   if d.quality!="near":continue
-   kind=str(d.model)+"-mid"
-   if not instances.has(kind):continue
+   var available:=""
+   for suffix:String in ["-mid","-far"]:
+    var key:String=str(d.model)+suffix
+    if instances.has(key):available=key;break
+   if available.is_empty():continue
+   kind=available
   var dist:float=eye.distance_to(d.b)
   var adjacent:=absf(eye.y-float(d.b.y))>3.3
   if adjacent:adjacent_count+=1
-  if not kind.ends_with("-mid"):near_count+=1
-  else:mid_count+=1
+  if kind.ends_with("-far"):far_count+=1
+  elif kind.ends_with("-mid"):mid_count+=1
+  else:near_count+=1
   var id:String=d.id;view_ids.append(id)
   var slot:int=counts.get(kind,0);counts[kind]=slot+1;drawn+=1
-  d["mm"]=instances[kind].multimesh;d["slot"]=slot;drawable.append(d)
+  d["render_lod"]="far" if kind.ends_with("-far") else "mid" if kind.ends_with("-mid") else "near";d["mm"]=instances[kind].multimesh;d["slot"]=slot;drawable.append(d)
   var cell_bounds:AABB=d.bounds
   bounds[kind]=cell_bounds if not bounds.has(kind) else bounds[kind].merge(cell_bounds)
  batches=counts.size()
@@ -174,6 +216,8 @@ func update_layout(eye:Vector3)->void:
 func render_visitors(eye:Vector3,dt:float)->void:
  if layout_dirty:update_layout(eye)
  var middle_tick:=clock-last_mid>=.10 or last_mid<0.
+ var far_tick:=last_far<0. or clock-last_far>=.20
+ if far_tick:last_far=clock
  var clock_glance:=0.
  var service_cadence:=1.
  if is_instance_valid(day):
@@ -186,7 +230,8 @@ func render_visitors(eye:Vector3,dt:float)->void:
   var id:String=d.id;var slot:int=d.slot;var mm:MultiMesh=d.mm
   # Batched bones animate every rendered frame; distant transforms only
   # update ten times a second. The schema never creates one Node per shopper.
-  if not middle_tick and dist>=21.:continue
+  if d.render_lod=="far" and not far_tick and last_mid>=0.:continue
+  if d.render_lod!="far" and not middle_tick and dist>=21.:continue
   var walk:float=d.travel;var dwell:float=d.duration;var seed_value:int=d.seed
   var pause:=2.4+float(seed_value%47)*.1;var turn:=.67
   var state_time:=clock+float(seed_value%4639)*.019-float(held.get(id,0.))
@@ -195,7 +240,13 @@ func render_visitors(eye:Vector3,dt:float)->void:
   if clip in [8,9]:rate*=service_cadence
   var phase:float=fposmod(state_time*rate,1.)
   var pos:Vector3=d.b;var angle:float=d.yaw
-  if walk>.15:
+  if d.role=="shopping_trip":
+   var sample:=trips.pose(d,clock-float(held.get(id,0.)))
+   pos=sample[0];angle=sample[1];clip=sample[2];phase=sample[3];rate=sample[4]
+   var to_eye:=eye-pos
+   if clip==1 and absf(to_eye.y)<1.7 and Vector2(to_eye.x,to_eye.z).length_squared()<1.0 and Vector3(-sin(angle),0,-cos(angle)).dot(to_eye)>.1:
+    held[id]=float(held.get(id,0.))+dt;clip=0;phase=0.;rate=.21
+  elif walk>.15:
    var cycle:=walk*2.+turn*4.+dwell+pause
    var t:=fposmod(state_time,cycle)
    var returning:=false;var moving:=false;var progress:=0.
@@ -240,10 +291,11 @@ func render_visitors(eye:Vector3,dt:float)->void:
     angle=lerp_angle(angle,atan2(-dial.x,-dial.y),clock_glance*.76)
   if clip==3 and d.model in STUDIO:
    pos+=Vector3(-sin(angle),0,-cos(angle))*STUDIO_SEAT_HIP_OFFSET*float(d.scale)
-  var xf:=Transform3D(Basis(Vector3.UP,angle+float(d.model_yaw)).scaled(Vector3.ONE*float(d.scale)),pos)
+  var build:float=BODY_WIDTH.get(d.model,1.)
+  var xf:=Transform3D(Basis(Vector3.UP,angle+float(d.model_yaw))*Basis.from_scale(Vector3(build,1.,build)*float(d.scale)),pos)
   if record_performance_poses:inspected_poses[id]=[pos,clip,phase]
   mm.set_instance_transform(slot,xf)
-  mm.set_instance_custom_data(slot,Color(clip,fposmod(phase-clock*rate,1.),rate,1.))
+  mm.set_instance_custom_data(slot,Color(clip,fposmod(phase-clock*rate,1.),rate,float(seed_value%997)/997.))
 func _process(dt:float)->void:
  if not is_instance_valid(game) or not is_instance_valid(game.player):return
  if not is_instance_valid(game.shoppers_v18):return
@@ -251,12 +303,13 @@ func _process(dt:float)->void:
  var on:bool=game.shoppers_v18.enabled
  if not on:
   if enabled:
-   hide();selected.clear();drawable.clear();layout_dirty=true;held.clear();last_anchor=Vector3.INF;view_ids.clear();drawn=0;near_count=0;mid_count=0;adjacent_count=0;batches=0
-   for model:String in pending:Stream.abandon(ROOT+model+".res")
+   hide();selected.clear();drawable.clear();layout_dirty=true;last_anchor=Vector3.INF;view_ids.clear();drawn=0;near_count=0;mid_count=0;far_count=0;adjacent_count=0;batches=0
+   for model:String in pending:Stream.abandon(trips.mesh_path(model))
    pending.clear();inspected_poses.clear()
   enabled=false;return
  if not catalog_ready:initialise()
  if not catalog_ready:return
+ if not trips_ready:load_tours()
  var start:=Time.get_ticks_usec()
  if not enabled:show();enabled=true
  if not game.shoppers_v18.frozen:clock+=minf(dt,.25)
@@ -268,12 +321,15 @@ func _process(dt:float)->void:
   refresh(eye,fair,forward)
  if not pending.is_empty():load_completed()
  for mat:ShaderMaterial in materials:mat.set_shader_parameter("mall_time",clock)
- render_visitors(eye,dt)
+ render_visitors(eye,0. if game.shoppers_v18.frozen else dt)
  peak_usec=maxi(peak_usec,Time.get_ticks_usec()-start)
 func _exit_tree()->void:
- if catalog_pending:Stream.abandon(ROOT+"visits.json")
- for model:String in pending:Stream.abandon(ROOT+model+".res")
+ if catalog_pending:Stream.abandon(VISITS_PATH)
+ if trips_pending:Stream.abandon(TOUR_PATH)
+ for model:String in pending:Stream.abandon(trips.mesh_path(model))
 func snapshot()->Dictionary:
- return {"registered":registered,"enabled":enabled,"visible":drawn,"near":near_count,"mid":mid_count,
+ return {"registered":registered,"enabled":enabled,"visible":drawn,"near":near_count,"mid":mid_count,"far":far_count,
+  "local_registered":registered-trips.routes.size(),"trip_registered":trips.routes.size(),
+  "trip_drawn":drawable.filter(func(r):return r.role=="shopping_trip").size(),"detailed_simulated":drawable.size(),
   "adjacent":adjacent_count,"batches":batches,"animated":drawn,"costumes_resident":meshes.size(),
   "lod_radius_m":RANGE,"max_manager_usec":peak_usec,"sample_ids":view_ids.slice(0,8)}

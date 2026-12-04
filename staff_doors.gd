@@ -6,10 +6,12 @@ const LABEL_KEEP_M := 65.0
 const GRID_M := 48.0
 
 var label_cells: Dictionary = {}
+var max_door_travel_m:=0.
 var labels: Dictionary = {}
 var label_player: Node3D
 var label_location := Vector3.INF
 var label_font: Font
+var batches:Node3D
 
 func setup(definitions:Array,materials:Dictionary, observer:Node3D=null)->void:
  label_player = observer
@@ -18,11 +20,7 @@ func setup(definitions:Array,materials:Dictionary, observer:Node3D=null)->void:
  var amenity_finish := StandardMaterial3D.new()
  amenity_finish.albedo_color = Color(.30,.34,.30)
  amenity_finish.roughness = .53
- var handle := BoxMesh.new()
- handle.size = Vector3(.055,.25,.018)
- handle.material = materials.metal
  var leaf_shapes := {}
- var leaf_meshes := {}
  for d:Dictionary in definitions:
   var original_axis := Vector3(d.u[0],0,d.u[1])
   var side := float(d.get("hinge_side",-1))
@@ -43,30 +41,19 @@ func setup(definitions:Array,materials:Dictionary, observer:Node3D=null)->void:
   collision.shape = leaf_shapes[size]
   collision.position = Vector3(float(d.leaf_width_m)*.5,float(d.height_m)*.5+.015,0)
   pivot.add_child(collision)
-  var amenity := bool(d.get("amenity_v13",false))
-  var finish_key := Vector3(size.x,size.y,1. if amenity else 0.)
-  if not leaf_meshes.has(finish_key):
-   var slab := BoxMesh.new()
-   slab.size = size
-   slab.material = amenity_finish if amenity else mat
-   leaf_meshes[finish_key] = slab
-  var face := MeshInstance3D.new()
-  face.mesh = leaf_meshes[finish_key]
-  face.position = collision.position
-  pivot.add_child(face)
-  var strip := MeshInstance3D.new()
-  strip.mesh = handle
-  strip.position = Vector3(float(d.leaf_width_m)-.10,1.03,-.035)
-  pivot.add_child(strip)
   add_child(pivot)
   var normal := Vector3(d.n[0],0,d.n[1])
   var angle := -PI*.5 if normal.dot(z)>0 else PI*.5
+  max_door_travel_m=maxf(max_door_travel_m,maxf(float(d.leaf_width_m),float(d.get("clear_width_m",0.))+.14))
   var i := doors.size()
   doors.append({"data":d,"pivot":pivot,"closed":pivot.transform,"angle":angle,"open":false,"center":center,"label_side":-signf(normal.dot(z))})
   var cell := Vector2i(floori(center.x / GRID_M),floori(center.z / GRID_M))
   if not label_cells.has(cell): label_cells[cell]=[]
   label_cells[cell].append(i)
   if label_player == null: install_label(i)
+ batches=preload("res://door_batches_v43.gd").new()
+ add_child(batches)
+ batches.assemble(doors,mat,amenity_finish,materials.metal)
  if label_player != null: prepare_labels(label_player.global_position)
 
 func install_label(index:int)->void:
@@ -112,11 +99,18 @@ func set_open(index:int,value:bool)->void:
    tr.origin+=Vector3(d.data.u[0],0,d.data.u[1])*float(d.data.slide_side)*travel+Vector3(d.data.n[0],0,d.data.n[1])*(0.0 if public_pocket else .08)
   else:tr.basis=tr.basis*Basis(Vector3.UP,float(d.angle))
  d.pivot.transform=tr;d.open=value
+ batches.move_door(index,tr)
 func set_all_open(value:bool)->void:
  for i in range(doors.size()):set_open(i,value)
 func interact(position:Vector3,exclude:RID=RID())->bool:
  var best:int=-1;var distance:float=2.5
- for i in range(doors.size()):
+ var reach:=distance+max_door_travel_m
+ var candidates:Array=[]
+ for x in range(floori((position.x-reach)/GRID_M),floori((position.x+reach)/GRID_M)+1):
+  for z in range(floori((position.z-reach)/GRID_M),floori((position.z+reach)/GRID_M)+1):
+   candidates.append_array(label_cells.get(Vector2i(x,z),[]))
+ candidates.sort()
+ for i:int in candidates:
   var d:Dictionary=doors[i];var point:Vector3=d.pivot.to_global(Vector3(float(d.data.leaf_width_m)*.5,1.1,0))
   var dd=position.distance_to(point)
   if dd>=distance:continue

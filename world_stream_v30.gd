@@ -456,7 +456,18 @@ func begin_cell(d:Dictionary,scene:PackedScene,started:int)->void:
 func advance_cell(job)->void:
  var d:Dictionary=job.definition
  var tick:=Time.get_ticks_usec()
- if job.cursor<job.count:
+ # Native construction is cheaper than per-property GDScript replay. Restrict
+ # it to tiny fully verified visual cells, keeping bodies and large chunks on
+ # the incremental path even at the entrance.
+ if job.cursor==0 and job.count<=9 and d.tier in ["shell","detail"] and safe_cells.has(d.id):
+  job.root=job.source.instantiate()
+  job.root.scene_file_path=scene_path(d)
+  add_child(job.root)
+  job.cursor=job.count
+  WalkBudget.record_unit(&"small_native_cell",tick)
+  job.attach_usec+=Time.get_ticks_usec()-tick
+  stats.small_native_cells=int(stats.get("small_native_cells",0))+1
+ elif job.cursor<job.count:
   var child:Node=job.append_one(self)
   WalkBudget.record_unit(&"node_mount",tick)
   if job.cursor==1:job.root.scene_file_path=scene_path(d)
@@ -1078,6 +1089,60 @@ func resident_counts()->Dictionary:
    if child is PhysicsBody3D:result.physics_bodies+=1
    if child is GeometryInstance3D:result.render_nodes+=1
  return result
+## The export has immutable inputs already checked at build time. Resolve all
+## native cell paths from the baked selector instead of scanning up to five
+## catalogs and repeatedly hashing meshes on the render thread during travel.
+## F5/editor mode retains the source-sensitive selector when a designer edits a cell.
+func use_export_routes()->bool:
+ if not OS.has_feature("template") or not FileAccess.file_exists("res://assets/v43/stream/world-routes.dat"):return false
+ var f:=FileAccess.open_compressed("res://assets/v43/stream/world-routes.dat",FileAccess.READ,FileAccess.COMPRESSION_ZSTD)
+ if f==null:return false
+ var bank=f.get_var(false)
+ if not bank is Dictionary or bank.get("format",0)!=1:return false
+ var paths:Dictionary=bank.get("paths",{})
+ if paths.size()!=definitions.size() or bank.get("safe",{}).is_empty():return false
+ for row:Dictionary in definitions:
+  if not paths.has(row.id):return false
+ staged_paths=paths
+ safe_cells=bank.safe
+ cleaned_namespace=bank.namespace
+ prepared_signature=bank.signature
+ stats.baked_export_routes=paths.size()
+ return true
+
+func prepare_source_routes(g)->void:
+ invalid_v31_scenes=g.read_json("res://source/v32/cache-policy.json").invalid_v31_scene_ids
+ var profile: Dictionary = g.read_json("res://source/v31/cache-profile.json")
+ var stamps: Dictionary = g.runtime_catalogs_v36.get("validated_scope_files", {})
+ var verified_scopes := stamps.size() == 2
+ for source: String in stamps:
+  verified_scopes = verified_scopes and FileAccess.get_sha256(source) == stamps[source]
+ var scopes: Array = []
+ if not verified_scopes:
+  var design: Dictionary = g.read_json("res://source/v31/sales-design.json")
+  scopes = design.stores.map(func(s): return [s.id,s.scope])
+  verified_scopes = scopes == profile.get("scope_data",[])
+ if profile.get("retirement_policy","") == "r7" and verified_scopes and profile.get("base_index_sha256","") == FileAccess.get_sha256("res://assets/v30/world/index.json"):
+  cleaned_namespace = str(profile.namespace)
+ else:
+  if scopes.is_empty():
+   scopes = g.read_json("res://source/v31/sales-design.json").stores.map(func(s): return [s.id,s.scope])
+  cleaned_namespace = ("v31-r7|" + JSON.stringify(scopes) + FileAccess.get_sha256("res://sales_v31.gd") + FileAccess.get_sha256("res://signs_v31.gd")).sha256_text().substr(0,16)
+ profile_mark("cache_profile_and_source_validation")
+ if FileAccess.file_exists("res://assets/v40/stream/world-overrides.json"):shell_overrides=g.read_json("res://assets/v40/stream/world-overrides.json")
+ corrected_roof_cells=g.read_json("res://assets/v41/roof-rest/cells.json")
+ if FileAccess.file_exists("res://assets/v40/stream/es_cells/index.json"):movement_cells=g.read_json("res://assets/v40/stream/es_cells/index.json")
+ if FileAccess.file_exists("res://source/v33/prepared-world.json"):
+  var pre:Dictionary=g.read_json("res://source/v33/prepared-world.json");var signature:String="prepared-v33-r1"
+  for path:String in ["source/v32/sales-design.json","sales_v32.gd","architecture_v32.gd","signs_v32.gd","assets/v30/world/index.json"]:signature+="|"+FileAccess.get_sha256("res://"+path)
+  signature=signature.sha256_text()
+  if pre.signature==signature:
+   prepared_signature=signature
+   for row:Dictionary in pre.rows:prepared_world[row.id]=row.path
+
+ if FileAccess.file_exists("res://source/v40_stream/clean.json"):
+  var proof:Dictionary=g.read_json("res://source/v40_stream/clean.json")
+  if proof.get("format")==1 and proof.get("namespace")==cleaned_namespace and proof.get("signature")==prepared_signature:clean_proof=proof.rows
 func boot(g)->void:
  var begin:=Time.get_ticks_usec()
  profile_last=begin
@@ -1099,42 +1164,16 @@ func boot(g)->void:
  game.hide()
  stations.setup()
  stations.request(0,true)
- invalid_v31_scenes=g.read_json("res://source/v32/cache-policy.json").invalid_v31_scene_ids
+ # Start the sole entrance read now so its driver preparation overlaps catalog IO.
+ # Admission normally happens on the first consumer poll after catalog validation.
+ ImportQueueV40.pump()
  g.runtime_catalogs_v36 = g.read_json("res://assets/v36/catalog-index.json")
- var profile: Dictionary = g.read_json("res://source/v31/cache-profile.json")
- var stamps: Dictionary = g.runtime_catalogs_v36.get("validated_scope_files", {})
- var verified_scopes := stamps.size() == 2
- for source: String in stamps:
-  verified_scopes = verified_scopes and FileAccess.get_sha256(source) == stamps[source]
- var scopes: Array = []
- if not verified_scopes:
-  var design: Dictionary = g.read_json("res://source/v31/sales-design.json")
-  scopes = design.stores.map(func(s): return [s.id,s.scope])
-  verified_scopes = scopes == profile.get("scope_data",[])
- if profile.get("retirement_policy","") == "r7" and verified_scopes and profile.get("base_index_sha256","") == FileAccess.get_sha256("res://assets/v30/world/index.json"):
-  cleaned_namespace = str(profile.namespace)
- else:
-  if scopes.is_empty():
-   scopes = g.read_json("res://source/v31/sales-design.json").stores.map(func(s): return [s.id,s.scope])
-  cleaned_namespace = ("v31-r7|" + JSON.stringify(scopes) + FileAccess.get_sha256("res://sales_v31.gd") + FileAccess.get_sha256("res://signs_v31.gd")).sha256_text().substr(0,16)
- profile_mark("cache_profile_and_source_validation")
  var context:Dictionary=g.read_json("res://assets/v30/world/context.json");definitions=g.read_json("res://assets/v30/world/index.json").zones
  build_tile_index()
- if FileAccess.file_exists("res://assets/v40/stream/world-overrides.json"):shell_overrides=g.read_json("res://assets/v40/stream/world-overrides.json")
- corrected_roof_cells=g.read_json("res://assets/v41/roof-rest/cells.json")
- if FileAccess.file_exists("res://assets/v40/stream/es_cells/index.json"):movement_cells=g.read_json("res://assets/v40/stream/es_cells/index.json")
  if FileAccess.file_exists("res://source/v40_stream/cell-weights.json"):cell_weights=g.read_json("res://source/v40_stream/cell-weights.json")
- if FileAccess.file_exists("res://source/v33/prepared-world.json"):
-  var pre:Dictionary=g.read_json("res://source/v33/prepared-world.json");var signature:String="prepared-v33-r1"
-  for path:String in ["source/v32/sales-design.json","sales_v32.gd","architecture_v32.gd","signs_v32.gd","assets/v30/world/index.json"]:signature+="|"+FileAccess.get_sha256("res://"+path)
-  signature=signature.sha256_text()
-  if pre.signature==signature:
-   prepared_signature=signature
-   for row:Dictionary in pre.rows:prepared_world[row.id]=row.path
-
- if FileAccess.file_exists("res://source/v40_stream/clean.json"):
-  var proof:Dictionary=g.read_json("res://source/v40_stream/clean.json")
-  if proof.get("format")==1 and proof.get("namespace")==cleaned_namespace and proof.get("signature")==prepared_signature:clean_proof=proof.rows
+ if not use_export_routes():
+  prepare_source_routes(g)
+ profile_mark("native_cell_routing")
  # Keep the A entrance read exclusive. During this interval the main thread
  # can parse raw catalog data; it must not start other native mesh/material
  # reads while the archive's worker is waiting on shader-compilation tasks.

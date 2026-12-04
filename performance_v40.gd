@@ -14,7 +14,13 @@ var first_present:int
 var intervals:=PackedInt32Array()
 var backlog:Array=[]
 var accumulator:=preload("res://performance_summary_v40.gd").new()
-var task: int = -1
+# Resource IO and Vulkan shader jobs share Godot's global worker pool. A
+# dedicated sleeping writer can still publish evidence while that pool is full.
+var writer:=Thread.new()
+var writer_lock:=Mutex.new()
+var writer_wake:=Semaphore.new()
+var queued_rows:Array=[]
+var writer_stopping:=false
 var use_viewport_timing:=false
 var last_row:Dictionary
 var last_rss_kib:int=-1
@@ -45,6 +51,8 @@ func setup(scene:Node3D)->void:
   RenderingServer.frame_post_draw.connect(presented)
  backlog.append({"type":"session","build":ProjectSettings.get_setting("application/config/version"),"wall_utc":Time.get_datetime_string_from_system(true),"godot":Engine.get_version_info().string,"os":OS.get_name(),"cpu":OS.get_processor_name(),"adapter":RenderingServer.get_video_adapter_name(),"renderer":RenderingServer.get_current_rendering_method(),"viewport":str(get_viewport().get_visible_rect().size),"physics_hz":Engine.physics_ticks_per_second,"fps_cap":Engine.max_fps,"vsync":DisplayServer.window_get_vsync_mode() if DisplayServer.get_name()!="headless" else -1,"metrics_begin_since_engine_start_us":created_usec,"interval_units":"microseconds; process frame intervals include CPU, GPU waits, VSync and system load","viewport_timing":use_viewport_timing})
  if DisplayServer.get_name()!="headless":DisplayServer.window_set_title("FIND YOURSELF v%s" % ProjectSettings.get_setting("application/config/version"))
+ var writer_result:=writer.start(writer_loop,Thread.PRIORITY_LOW)
+ if writer_result!=OK:push_warning("Performance writer unavailable: "+error_string(writer_result))
  start_meter()
 func start_meter()->void:
  if OS.get_name()!="Windows":return
@@ -58,6 +66,7 @@ func presented()->void:
   first_present=Time.get_ticks_usec()
   backlog.append({"type":"first_present_after_ready","engine_us":first_present})
   RenderingServer.frame_post_draw.disconnect(presented)
+  flush()
 func toggle()->void:
  if not is_instance_valid(window):
   window=Label.new()
@@ -124,13 +133,30 @@ func collect()->void:
  intervals=PackedInt32Array()
  draw_readout()
 func flush()->void:
- if task>=0:
-  if not WorkerThreadPool.is_task_completed(task):return
-  if WorkerThreadPool.wait_for_task_completion(task)!=OK:push_warning("Performance writer failed")
-  task=-1
  if backlog.is_empty():return
- var rows:=backlog;backlog=[]
- task=WorkerThreadPool.add_task(Callable(write_rows).bind(log_path,rows,accumulator),false,"Performance samples")
+ if not writer.is_started():
+  var local_rows:=backlog
+  backlog=[]
+  write_rows(log_path,local_rows,accumulator)
+  return
+ writer_lock.lock()
+ var wake_needed:=queued_rows.is_empty()
+ queued_rows.append_array(backlog)
+ backlog=[]
+ writer_lock.unlock()
+ if wake_needed:writer_wake.post()
+
+func writer_loop()->void:
+ while true:
+  writer_wake.wait()
+  writer_lock.lock()
+  var closing:=writer_stopping
+  var rows:=queued_rows
+  queued_rows=[]
+  writer_lock.unlock()
+  if not rows.is_empty():write_rows(log_path,rows,accumulator,closing)
+  if closing:return
+
 static func write_rows(path:String,rows:Array,totals:RefCounted,force:bool=false)->void:
  var exists:=FileAccess.file_exists(path)
  var f:=FileAccess.open(path,FileAccess.READ_WRITE if exists else FileAccess.WRITE)
@@ -156,7 +182,15 @@ func _process(_delta:float)->void:
   flush()
 func _exit_tree()->void:
  if disabled or log_path.is_empty():return
- if task>=0:WorkerThreadPool.wait_for_task_completion(task)
  if intervals.size():backlog.append({"type":"last_intervals","phase":interval_phase,"frame_intervals_us":Array(intervals)})
  backlog.append({"type":"exit","engine_us":Time.get_ticks_usec()})
- write_rows(log_path,backlog,accumulator,true)
+ if writer.is_started():
+  writer_lock.lock()
+  queued_rows.append_array(backlog)
+  backlog=[]
+  writer_stopping=true
+  writer_lock.unlock()
+  writer_wake.post()
+  writer.wait_to_finish()
+ else:
+  write_rows(log_path,backlog,accumulator,true)

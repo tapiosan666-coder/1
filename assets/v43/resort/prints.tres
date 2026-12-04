@@ -1,0 +1,8 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/v43/resort/print-sheet.res" id="1_0ilcv"]
+
+[resource]
+albedo_texture = ExtResource("1_0ilcv")
+roughness = 0.68
+texture_filter = 5

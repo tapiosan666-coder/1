@@ -8,6 +8,9 @@ var season:=-1
 var day_of_year_key:=0
 var timer:=0.
 var evening:=0.
+var night:=0.
+var sky_material:ShaderMaterial
+var sky_step:=Vector2i(-1,-1)
 var sun:DirectionalLight3D
 var game
 var forced_time:Dictionary={}
@@ -17,6 +20,9 @@ func setup(owner_game)->void:
  game=owner_game
  add_to_group("mall_day_clock")
  sun=game.get_node_or_null("Daylight") as DirectionalLight3D
+ var environment:Environment=game.get_world_3d().environment
+ if environment and environment.sky:
+  sky_material=environment.sky.sky_material as ShaderMaterial
  update_time()
  var service=preload("res://counter_service_v42.gd").new()
  add_child(service)
@@ -42,11 +48,18 @@ func update_time()->void:
   season=current_season
   RenderingServer.global_shader_parameter_set("mall_season",float(season))
  day_of_year_key=month*32+int(calendar.day)
- evening=maxf(1.-smoothstep(6.,9.,hour_value),smoothstep(15.5,19.6,hour_value))
+ evening=maxf(1.-smoothstep(5.7,8.55,hour_value),smoothstep(15.8,18.85,hour_value))
+ night=maxf(1.-smoothstep(4.85,6.58,hour_value),smoothstep(18.65,20.9,hour_value))
+ # Update the reflection cubemap only at a real change of light, a few times per hour.
+ var step:=Vector2i(roundi(evening*12.),roundi(night*12.))
+ if sky_material and step!=sky_step:
+  sky_step=step
+  sky_material.set_shader_parameter("evening",step.x/12.)
+  sky_material.set_shader_parameter("night",step.y/12.)
  if is_instance_valid(sun):
   # Sun-cover meshes are baked for the original direction. Change the mix, not their alignment.
-  sun.light_color=Color("#fff1d9").lerp(Color("#ffceaa"),evening*.78)
-  sun.light_energy=lerpf(1.45,1.04,evening)
+  sun.light_color=Color("#fff0d7").lerp(Color("#ffc8a1"),evening*.85).lerp(Color("#cedffa"),night)
+  sun.light_energy=lerpf(lerpf(1.42,.90,evening),.48,night)
 
 func clock_phase()->float:
  return float(minute_of_day%5)*60.+second_of_minute

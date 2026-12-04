@@ -1,0 +1,8 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/v43/retail/collections.res" id="1_0wafv"]
+
+[resource]
+albedo_texture = ExtResource("1_0wafv")
+roughness = 0.75
+texture_filter = 5

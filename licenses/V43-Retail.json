@@ -1,0 +1,237 @@
+{
+  "scope": "Retail installations, canopies and department campaign prints in v43.",
+  "original_model_and_art": "Threshold/cabinet designs, curved profiles, fish displays and vendor awning were authored for this release. Editorial prints use illustrations rendered from the project’s existing project-original v39 garment, food and other merchandise. Stone and cloth albedo/normal/ORM maps were authored specifically for v43.",
+  "reference_only": [
+    {
+      "title": "Frante Rosé Kakuozan",
+      "url": "https://www.okamura.co.jp/casestudy/store/231202/",
+      "use": "Chilled cases, food counter heights, warm bakery versus cool seafood lighting."
+    },
+    {
+      "title": "AEON MALL Kawaguchi",
+      "url": "https://www.ad-hzm.co.jp/lp/ahad/works/commercial_hotel/kawaguchi-aeonmall.html",
+      "use": "Retail thresholds as layers of light, depth and timber visible through open arcades."
+    }
+  ],
+  "reference_media_in_game": false,
+  "photographic_goods": {
+    "provider": "Poly Haven",
+    "license": "Creative Commons CC0 1.0 Universal",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "provider_license_url": "https://polyhaven.com/license",
+    "commercial_use": true,
+    "modification": true,
+    "source_redistribution": true,
+    "attribution_required": false,
+    "changes": "21 pre-existing v38 CC0 GLB meshes decimated and UV-preserved in Blender 4.3.2, re-atlased from the original texture materials into one three-map set, transformed and installed in native Godot ArrayMesh models. Commissioned source download URLs and checksums are in licenses/V38-Poly-Haven-sources.json. No further external asset download was used for these edits.",
+    "assets": [
+      {
+        "id": "american_football",
+        "page": "https://polyhaven.com/a/american_football",
+        "author_or_publisher": "Poly Haven",
+        "license": "CC0 1.0",
+        "source_project_glb": "assets/v38/models/american_football.glb",
+        "source_project_glb_sha256": "60b56251e9041123806008f678d7ad564174a56ba2234bafad5267605858fddb",
+        "prototype_instances_across_used_mesh_files": 4
+      },
+      {
+        "id": "baseball_01",
+        "page": "https://polyhaven.com/a/baseball_01",
+        "author_or_publisher": "Poly Haven",
+        "license": "CC0 1.0",
+        "source_project_glb": "assets/v38/models/baseball_01.glb",
+        "source_project_glb_sha256": "15926df3a574a50693526fe6762bcecab512c287369c2c1d5fcfd85c79c1955b",
+        "prototype_instances_across_used_mesh_files": 1
+      },
+      {
+        "id": "book_encyclopedia_set_01",
+        "page": "https://polyhaven.com/a/book_encyclopedia_set_01",
+        "author_or_publisher": "Poly Haven",
+        "license": "CC0 1.0",
+        "source_project_glb": "assets/v38/models/book_encyclopedia_set_01.glb",
+        "source_project_glb_sha256": "d0b05a890503e85b9092acaf3f520a9b1a6bb6d8a8dbd7fcb4e8dfed8782e4a9",
+        "prototype_instances_across_used_mesh_files": 15
+      },
+      {
+        "id": "brass_pan_01",
+        "page": "https://polyhaven.com/a/brass_pan_01",
+        "author_or_publisher": "Poly Haven",
+        "license": "CC0 1.0",
+        "source_project_glb": "assets/v38/models/brass_pan_01.glb",
+        "source_project_glb_sha256": "778c3e093917f26c5d1a719c6813619a30d72ca1cd8685a470287a90c032552d",
+        "prototype_instances_across_used_mesh_files": 8
+      },
+      {
+        "id": "carrot_cake",
+        "page": "https://polyhaven.com/a/carrot_cake",
+        "author_or_publisher": "Poly Haven",
+        "license": "CC0 1.0",
+        "source_project_glb": "assets/v38/models/carrot_cake.glb",
+        "source_project_glb_sha256": "293bf6a89527193183af1abc2d9ef1b184bb01d1d272963beaeff8d178d46bce",
+        "prototype_instances_across_used_mesh_files": 7
+      },
+      {
+        "id": "carved_wooden_plate",
+        "page": "https://polyhaven.com/a/carved_wooden_plate",
+        "author_or_publisher": "Poly Haven",
+        "license": "CC0 1.0",
+        "source_project_glb": "assets/v38/models/carved_wooden_plate.glb",
+        "source_project_glb_sha256": "6616c73094ebfdb80d4e56717bca81fa4f885251bc9a6138f10f0f1e3d68725e",
+        "prototype_instances_across_used_mesh_files": 3
+      },
+      {
+        "id": "ceramic_vase_01",
+        "page": "https://polyhaven.com/a/ceramic_vase_01",
+        "author_or_publisher": "Poly Haven",
+        "license": "CC0 1.0",
+        "source_project_glb": "assets/v38/models/ceramic_vase_01.glb",
+        "source_project_glb_sha256": "32353d300cabd09d74237262f6ce2459f86a636aa6fac66723fbd02c41b2adaf",
+        "prototype_instances_across_used_mesh_files": 9
+      },
+      {
+        "id": "ceramic_vase_03",
+        "page": "https://polyhaven.com/a/ceramic_vase_03",
+        "author_or_publisher": "Poly Haven",
+        "license": "CC0 1.0",
+        "source_project_glb": "assets/v38/models/ceramic_vase_03.glb",
+        "source_project_glb_sha256": "d70f52bd07d73dfc9d4826ad6484307ee79922c9e57ff6ae920befabdbf33944",
+        "prototype_instances_across_used_mesh_files": 4
+      },
+      {
+        "id": "desk_lamp_arm_01",
+        "page": "https://polyhaven.com/a/desk_lamp_arm_01",
+        "author_or_publisher": "Poly Haven",
+        "license": "CC0 1.0",
+        "source_project_glb": "assets/v38/models/desk_lamp_arm_01.glb",
+        "source_project_glb_sha256": "e6a2c6988591eb357a0201d22fce01858f93118d6f7ae9f81cc915add75036f8",
+        "prototype_instances_across_used_mesh_files": 8
+      },
+      {
+        "id": "fishermans_hat",
+        "page": "https://polyhaven.com/a/fishermans_hat",
+        "author_or_publisher": "Poly Haven",
+        "license": "CC0 1.0",
+        "source_project_glb": "assets/v38/models/fishermans_hat.glb",
+        "source_project_glb_sha256": "b28c79a2500b4386abbb35cc3bc96100f36c96329f8442cc8161bded0815418a",
+        "prototype_instances_across_used_mesh_files": 5
+      },
+      {
+        "id": "food_apple_01",
+        "page": "https://polyhaven.com/a/food_apple_01",
+        "author_or_publisher": "Poly Haven",
+        "license": "CC0 1.0",
+        "source_project_glb": "assets/v38/models/food_apple_01.glb",
+        "source_project_glb_sha256": "5e6c0bbfb09cb5cc584e5166a8c693301c3376fdc786c658ac14bbb80ddd10da",
+        "prototype_instances_across_used_mesh_files": 19
+      },
+      {
+        "id": "food_avocado_01",
+        "page": "https://polyhaven.com/a/food_avocado_01",
+        "author_or_publisher": "Poly Haven",
+        "license": "CC0 1.0",
+        "source_project_glb": "assets/v38/models/food_avocado_01.glb",
+        "source_project_glb_sha256": "13e18793080b9a77bda0d8a3f7f1d756259b6dac9fa3345b0e4d84c1555464bc",
+        "prototype_instances_across_used_mesh_files": 14
+      },
+      {
+        "id": "food_lime_01",
+        "page": "https://polyhaven.com/a/food_lime_01",
+        "author_or_publisher": "Poly Haven",
+        "license": "CC0 1.0",
+        "source_project_glb": "assets/v38/models/food_lime_01.glb",
+        "source_project_glb_sha256": "f76ac5507055c762e2afdc1f979348033b8abfa3c27e99dcbbeb6d4e410cd17c",
+        "prototype_instances_across_used_mesh_files": 14
+      },
+      {
+        "id": "food_pears_asian_01",
+        "page": "https://polyhaven.com/a/food_pears_asian_01",
+        "author_or_publisher": "Poly Haven",
+        "license": "CC0 1.0",
+        "source_project_glb": "assets/v38/models/food_pears_asian_01.glb",
+        "source_project_glb_sha256": "4675a21fb4f0b77cbcca4b8437e18a7dd8d21677941e1757c7c79cd0c9e6144d",
+        "prototype_instances_across_used_mesh_files": 15
+      },
+      {
+        "id": "football",
+        "page": "https://polyhaven.com/a/football",
+        "author_or_publisher": "Poly Haven",
+        "license": "CC0 1.0",
+        "source_project_glb": "assets/v38/models/football.glb",
+        "source_project_glb_sha256": "3f9fde6e28b3e4c5ffde97afc79f6e8339bcf22aff7078c2e7df644f124b30b6",
+        "prototype_instances_across_used_mesh_files": 1
+      },
+      {
+        "id": "gamepad",
+        "page": "https://polyhaven.com/a/gamepad",
+        "author_or_publisher": "Poly Haven",
+        "license": "CC0 1.0",
+        "source_project_glb": "assets/v38/models/gamepad.glb",
+        "source_project_glb_sha256": "52a6a336da41aded8002f667ae2dea457aab574c354991996c3b40f32f6ed9a8",
+        "prototype_instances_across_used_mesh_files": 7
+      },
+      {
+        "id": "portable_cassette_player",
+        "page": "https://polyhaven.com/a/portable_cassette_player",
+        "author_or_publisher": "Poly Haven",
+        "license": "CC0 1.0",
+        "source_project_glb": "assets/v38/models/portable_cassette_player.glb",
+        "source_project_glb_sha256": "573c3f7c136f810080b311f282a7f5f1ee0a0193a392aff78ba6999b93ca0ae7",
+        "prototype_instances_across_used_mesh_files": 5
+      },
+      {
+        "id": "potted_plant_01",
+        "page": "https://polyhaven.com/a/potted_plant_01",
+        "author_or_publisher": "Poly Haven",
+        "license": "CC0 1.0",
+        "source_project_glb": "assets/v38/models/potted_plant_01.glb",
+        "source_project_glb_sha256": "f0a2c622eb1092fef112cf2b75a6c30d75674987ba2951f2cee8827344f0cabb",
+        "prototype_instances_across_used_mesh_files": 6
+      },
+      {
+        "id": "rubber_duck_toy",
+        "page": "https://polyhaven.com/a/rubber_duck_toy",
+        "author_or_publisher": "Poly Haven",
+        "license": "CC0 1.0",
+        "source_project_glb": "assets/v38/models/rubber_duck_toy.glb",
+        "source_project_glb_sha256": "26d6c66f4a5ad423993c419d21c869cfcc6937bc5a39fc38252eb9d3db4e6a39",
+        "prototype_instances_across_used_mesh_files": 3
+      },
+      {
+        "id": "strawberry_chocolate_cake",
+        "page": "https://polyhaven.com/a/strawberry_chocolate_cake",
+        "author_or_publisher": "Poly Haven",
+        "license": "CC0 1.0",
+        "source_project_glb": "assets/v38/models/strawberry_chocolate_cake.glb",
+        "source_project_glb_sha256": "2495ccefed193a94c442dab682f357b14d607e36e8ff2fe21841f8b743925626",
+        "prototype_instances_across_used_mesh_files": 1
+      },
+      {
+        "id": "wooden_bowl_01",
+        "page": "https://polyhaven.com/a/wooden_bowl_01",
+        "author_or_publisher": "Poly Haven",
+        "license": "CC0 1.0",
+        "source_project_glb": "assets/v38/models/wooden_bowl_01.glb",
+        "source_project_glb_sha256": "05766ad53650d95e8fa75862643edd3067ad6fd82913f6d0a18463da0eb29ef4",
+        "prototype_instances_across_used_mesh_files": 2
+      }
+    ]
+  },
+  "inherited_art": [
+    {
+      "asset": "assets/v10/wood-oak.png",
+      "reference": "licenses/MODIFICATIONS-v10.txt, licenses/v36-retail.txt"
+    },
+    {
+      "asset": "DejaVu Serif and Sans raster typography",
+      "reference": "licenses/DejaVu-copyright.txt"
+    },
+    {
+      "asset": "Noto Sans CJK raster typography",
+      "reference": "licenses/Noto-OFL.txt"
+    },
+    {
+      "asset": "v39/v42 product silhouettes, campaign print lettering and price cards",
+      "reference": "licenses/V42-Sources.md; licenses/v36-retail.txt"
+    }
+  ]
+}

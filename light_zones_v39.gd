@@ -52,11 +52,14 @@ func _physics_process(dt:float)->void:
  # Adapt gradually when leaving an enclosed shopping street for a sunlit terrace.
  eyes=lerpf(eyes,target_eyes,1.-exp(-dt*.95))
  bounce=bounce.lerp(target_bounce,1.-exp(-dt*1.5))
- environment.tonemap_exposure=lerpf(.84,1.01,eyes)
  var dusk:float=day.evening if day!=null else 0.0
- environment.ambient_light_energy=lerpf(.46,.41,dusk*(1.-eyes))
- environment.ambient_light_sky_contribution=lerpf(.74,.36,eyes)
- environment.ambient_light_color=Color("#d7e8fa").lerp(Color("#dfd6d2"),dusk*.55).lerp(bounce,eyes)
+ var night:float=day.night if day!=null else 0.0
+ environment.tonemap_exposure=lerpf(.88+night*.19,1.04+night*.055,eyes)
+ # Under cover the bounce comes from the room. Outside the sky colours the
+ # materials, while glazing and brushed metal keep their different roughness.
+ environment.ambient_light_energy=lerpf(.50-.10*night,.46+.08*night,eyes)
+ environment.ambient_light_sky_contribution=lerpf(.80,.26,eyes)
+ environment.ambient_light_color=Color("#d5e5f8").lerp(Color("#c7c6cf"),dusk*.65).lerp(bounce,eyes)
 
 func select_portals(p:Vector3)->void:
  var options:Array=[]

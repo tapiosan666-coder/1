@@ -45,9 +45,12 @@ func repack(original:PackedScene)->PackedScene:
  assert(result.pack(node)==OK)
  node.free()
  return result
+func output_folder()->String:return DEST
+func output_registry()->String:return "res://source/v40_stream/arrivals.json"
+func apply_overrides(_stream)->void:pass
 func _initialize():call_deferred("run")
 func run():
- DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DEST))
+ DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(output_folder()))
  var stream=load("res://world_stream_v30.gd").new()
  stream.definitions=json("res://assets/v30/world/index.json").zones
  stream.build_tile_index()
@@ -58,6 +61,7 @@ func run():
  var v33:Dictionary=json("res://source/v33/prepared-world.json")
  stream.prepared_signature=v33.signature
  for r:Dictionary in v33.rows:stream.prepared_world[r.id]=r.path
+ apply_overrides(stream)
  var camera:Array=json("res://source/cameras-v8.json")
  var index:Dictionary={}
  for station in 3:
@@ -76,12 +80,12 @@ func run():
   var bundle:=Resource.new()
   bundle.set_meta("tiles",tiles)
   bundle.set_meta("external_paths",aliases)
-  var path:String=DEST+["a","b","c"][station]+".res"
+  var path:String=output_folder()+["a","b","c"][station]+".res"
   var err:=ResourceSaver.save(bundle,path,ResourceSaver.FLAG_COMPRESS)
   if err!=OK:push_error("Could not pack "+path);quit(2);return
   index[str(station)]={"path":path,"tiles":records,"compressed_bytes":FileAccess.get_file_as_bytes(path).size()}
   print("STATION ",station," tiles ",tiles.size()," original resource IDs ",aliases.size()," bytes ",index[str(station)].compressed_bytes)
- var out:=FileAccess.open("res://source/v40_stream/arrivals.json",FileAccess.WRITE)
+ var out:=FileAccess.open(output_registry(),FileAccess.WRITE)
  out.store_string(JSON.stringify({"format":2,"stations":index}))
  out.close()
  stream.free()

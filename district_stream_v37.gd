@@ -20,7 +20,8 @@ const FITOUT_CATALOG := "res://assets/v40/density/cells.json"
 var fitout_extents:Dictionary={}
 const GALLERY_CATALOGS := [
  "res://assets/v41/landmarks/index.json", "res://assets/v41/frontages/index.json", "res://assets/v41/roof-rest/index.json",
- "res://assets/v42/commons/index.json", "res://assets/v42/retail/index.json", "res://assets/v42/gardens/index.json"
+ "res://assets/v42/commons/index.json", "res://assets/v43/retail/index.json", "res://assets/v42/gardens/index.json",
+ "res://assets/v43/resort/index.json"
 ]
 var gallery_heights:Dictionary={}
 var gallery_vistas:Dictionary={}
@@ -44,6 +45,11 @@ var loaded_cells:=0
 var use_worker:=false
 var light_grid:Dictionary={}
 var entrance_lights:Array[SpotLight3D]=[]
+const TASK_CATALOG := "res://assets/v43/lighting/shelf-sources.json"
+const TASK_COLOURS := ["#ffd1a0","#e4f3ff","#ffebdf","#ffe2be","#f4eada"]
+var shelf_sources:Dictionary={}
+var task_lights_pending:=false
+var task_lights_requested:=false
 
 func setup(scene:Node3D) -> void:
 	name="V37_Districts"
@@ -146,21 +152,55 @@ func prepare_entrance_lights() -> void:
 		add_child(lamp)
 		entrance_lights.append(lamp)
 
+func poll_shelf_lighting() -> void:
+	if not use_worker:return
+	if not task_lights_requested:
+		task_lights_requested=true
+		task_lights_pending=Loader.request(TASK_CATALOG,"JSON")==OK
+		return
+	if not task_lights_pending or Loader.status(TASK_CATALOG)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:return
+	var catalog:=Loader.take(TASK_CATALOG) as JSON
+	task_lights_pending=false
+	if catalog:
+		shelf_sources=catalog.data
+		aim_entrance_lights(game.player.position)
+
 func aim_entrance_lights(point:Vector3) -> void:
 	var cell:=Vector2i(floori(point.x/16.),floori(point.z/16.))
 	var nearby:Array=[]
 	for x in range(cell.x-1,cell.x+2):
 		for z in range(cell.y-1,cell.y+2):
+			for source:Array in shelf_sources.get("%d,%d"%[x,z],[]):
+				var emitter:=Vector3(source[0],source[1],source[2])
+				var dy:=emitter.y-point.y
+				if dy<.85 or dy>4.4 or emitter.distance_squared_to(point)>73.:continue
+				var angle:float=source[3]
+				var aim:=Vector3(-sin(angle)*.20,-1.,-cos(angle)*.20)
+				nearby.append([emitter,aim,Color(TASK_COLOURS[int(source[4])]),true])
 			for r:Array in light_grid.get(Vector2i(x,z),[]):
 				var p:Vector3=r[0]
 				var dy:=p.y-point.y
 				if dy>.8 and dy<6.0 and p.distance_squared_to(point)<210.:nearby.append(r)
 	nearby.sort_custom(func(a:Array,b:Array):return point.distance_squared_to(a[0])<point.distance_squared_to(b[0]))
+	# Keep overhead circulation lighting when several shelving bars flank one aisle.
+	var accepted:Array=[]
+	var case_count:=0
+	for row:Array in nearby:
+		if row.size()>3:
+			if case_count==2:continue
+			case_count+=1
+		accepted.append(row)
+		if accepted.size()==entrance_lights.size():break
 	for i in entrance_lights.size():
 		var lamp:=entrance_lights[i]
-		lamp.visible=i<nearby.size()
+		lamp.visible=i<accepted.size()
 		if lamp.visible:
-			var row:Array=nearby[i]
+			var row:Array=accepted[i]
+			var display_bar:=row.size()>3
+			lamp.spot_range=4.25 if display_bar else 8.8
+			lamp.spot_angle=48. if display_bar else 46.
+			lamp.light_energy=1.55 if display_bar else 2.85
+			lamp.light_specular=.42 if display_bar else .67
 			lamp.position=row[0]
 			var aim:Vector3=row[1]
 			var up:=Vector3.RIGHT if absf(aim.normalized().dot(Vector3.FORWARD))>.99 else Vector3.FORWARD
@@ -348,6 +388,7 @@ func _process(dt:float) -> void:
 func _walk_stream_step(dt:float,deadline:int)->void:
 	elapsed+=dt
 	if Time.get_ticks_usec()>=deadline:return
+	if not task_lights_requested or task_lights_pending:poll_shelf_lighting()
 	var p:Vector3=game.player.position
 	if elapsed>.18 and last.distance_squared_to(p)>1.0:
 		elapsed=0.
@@ -374,6 +415,7 @@ func density_status() -> Dictionary:
 func _exit_tree() -> void:
 	set_process(false)
 	if greenbelt_requested:Loader.abandon(FOREST)
+	if task_lights_pending:Loader.abandon(TASK_CATALOG)
 	for node:Node in staged.values():node.free()
 	staged.clear()
 	for key:String in pending:

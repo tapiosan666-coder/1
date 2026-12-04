@@ -1,0 +1,17 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/v43/resort/limestone-color.res" id="1_rtsxu"]
+[ext_resource type="Texture2D" path="res://assets/v43/resort/limestone-normal.res" id="2_alach"]
+[ext_resource type="Texture2D" path="res://assets/v43/resort/limestone-rough.res" id="3_467cl"]
+
+[resource]
+cull_mode = 2
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+albedo_texture = ExtResource("1_rtsxu")
+roughness = 0.91
+roughness_texture = ExtResource("3_467cl")
+normal_enabled = true
+normal_scale = 0.45
+normal_texture = ExtResource("2_alach")
+texture_filter = 5

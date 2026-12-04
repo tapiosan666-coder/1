@@ -1,0 +1,15 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/v43/retail/mineral-colour.res" id="1_ujmta"]
+[ext_resource type="Texture2D" path="res://assets/v43/retail/mineral-normal.res" id="2_dt0y6"]
+[ext_resource type="Texture2D" path="res://assets/v43/retail/mineral-orm.res" id="3_kiqqq"]
+
+[resource]
+resource_name = "Honed aggregate"
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("1_ujmta")
+orm_texture = ExtResource("3_kiqqq")
+normal_enabled = true
+normal_scale = 0.6
+normal_texture = ExtResource("2_dt0y6")
+texture_filter = 5

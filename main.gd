@@ -484,12 +484,13 @@ func build_environment()->void:
  var world=WorldEnvironment.new();var env=Environment.new();world.environment=env
  env.background_mode=Environment.BG_SKY
  var sky:=Sky.new()
- var daylight:=PanoramaSkyMaterial.new()
- daylight.panorama=load("res://assets/v41/daylight/courtyard.hdr")
- daylight.energy_multiplier=.74
+ var daylight:=ShaderMaterial.new()
+ daylight.shader=preload("res://assets/v43/lighting/courtyard.gdshader")
+ daylight.set_shader_parameter("cloud_panorama",load("res://assets/v41/daylight/courtyard.hdr"))
+ daylight.set_shader_parameter("ridge_strip",load("res://assets/v43/lighting/silhouette.res"))
  sky.sky_material=daylight
  sky.radiance_size=Sky.RADIANCE_SIZE_128
- sky.process_mode=Sky.PROCESS_MODE_QUALITY
+ sky.process_mode=Sky.PROCESS_MODE_INCREMENTAL
  env.sky=sky
  env.sky_rotation=Vector3.ZERO
  env.ambient_light_source=Environment.AMBIENT_SOURCE_SKY

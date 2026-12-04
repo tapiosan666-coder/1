@@ -5,7 +5,12 @@ const Loader := preload("res://resource_queue_v40.gd")
 const DIRECTORY := "res://assets/v42/soundscape/"
 const CELL := 32.0
 const MIX_BUS := "MallThroughWall"
-const AUDIBLE := 3
+const STAGE := "res://assets/v43/soundstage/"
+const HALL_BUS := "ClockGalleryReflections"
+const SHOP_BUS := "RetailEarlyReflections"
+const AUDIBLE := 4
+var staged_tracks := {}
+var people: Node
 var game
 var grid := {}
 var players: Array[AudioStreamPlayer3D] = []
@@ -32,6 +37,13 @@ func setup(owner_game) -> void:
   var filter := AudioEffectLowPassFilter.new()
   filter.cutoff_hz = 1350.0
   AudioServer.add_bus_effect(bus,filter)
+ acoustics_bus(HALL_BUS,.68,.29,.20,81.)
+ acoustics_bus(SHOP_BUS,.27,.71,.10,32.)
+ for item: Dictionary in game.read_json(STAGE+"sources.json"):
+  item.p=game.v3(item.p)
+  if item.has("door"):item.door=game.v3(item.door)
+  staged_tracks[item.clip]=true
+  register(item)
  for item: Dictionary in game.read_json(DIRECTORY+"sources.json"):
   item.p = game.v3(item.p)
   if item.has("door"): item.door = game.v3(item.door)
@@ -52,6 +64,34 @@ func setup(owner_game) -> void:
   add_child(player)
   players.append(player)
 
+func acoustics_bus(label: String, size: float, damping: float, wet: float, delay_ms: float) -> void:
+ if AudioServer.get_bus_index(label)>=0:return
+ AudioServer.add_bus()
+ var slot:=AudioServer.bus_count-1
+ AudioServer.set_bus_name(slot,label)
+ var reflections:=AudioEffectReverb.new()
+ reflections.room_size=size
+ reflections.damping=damping
+ reflections.predelay_msec=delay_ms
+ reflections.dry=1.
+ reflections.wet=wet
+ AudioServer.add_bus_effect(slot,reflections)
+
+func address_phase(wing: String) -> float:
+ if not day:return 999.
+ # Public address schedules are offset between wings. All speakers in one
+ # building play the same point in the sentence as the listener walks.
+ return fposmod(day.minute_of_day*60.+day.second_of_minute-{"A":33.,"B":93.,"C":151.}[wing],240.)
+
+func output_bus(row: Dictionary, muffled: bool) -> StringName:
+ if muffled:return MIX_BUS
+ var venue: String=row.get("space","")
+ if venue.is_empty():
+  if row.has("door"):venue="shop"
+  elif row.p.y>16. or (row.p.z < -185. and row.p.y>0.):venue="open"
+  else:venue="hall"
+ return HALL_BUS if venue=="hall" else (SHOP_BUS if venue=="shop" else "Master")
+
 func register(row: Dictionary) -> void:
  var cell := cell_at(row.p)
  if not grid.has(cell): grid[cell] = []
@@ -66,6 +106,7 @@ func clip_for(key: String) -> AudioStream:
  if unavailable.has(key): return null
  if requested.has(key):return null
  var path := DIRECTORY+key+".ogg" if key!="belt-drive" else "res://assets/v39field/belt-drive.ogg"
+ if staged_tracks.has(key):path=STAGE+key+".res"
  if Loader.request(path,"AudioStream") != OK:
   unavailable[key]=true
   return null
@@ -81,7 +122,7 @@ func finish_reads()->void:
   if status==ResourceLoader.THREAD_LOAD_LOADED:
    var clip:=Loader.take(path) as AudioStreamOggVorbis
    if clip!=null:
-    clip.loop=key!="clock-song"
+    clip.loop=key!="clock-song" and not key.begins_with("pa-")
     clips[key]=clip
     continue
   unavailable[key]=true
@@ -103,6 +144,13 @@ func rank_candidates(eye: Vector3) -> Array:
     var distance := eye.distance_to(p)
     if distance>=float(row.r): continue
     if row.clip=="public-tables" and is_instance_valid(game.shoppers_v18) and not game.shoppers_v18.enabled:continue
+    if row.get("people",false):
+     if not is_instance_valid(people):people=game.get_node_or_null("VisitorLifeV42")
+     if not people or not people.enabled or not people.view_ids.has(str(row.actor)):continue
+    if row.get("event","")=="address":
+     var elapsed:=address_phase(row.wing)
+     var length:=float(clips[row.clip].get_length()) if clips.has(row.clip) else 18.
+     if elapsed>=length:continue
     if row.has("phase"):
      if not day or day.serving_phase(row.phase)>3.5:continue
      var tea=day.get_node("TeaService")
@@ -110,7 +158,10 @@ func rank_candidates(eye: Vector3) -> Array:
     if row.get("event","")=="fair" and not game.get_node("V30_Runtime").fair_enabled: continue
     if row.get("event","")=="clock" and (not day or not day.clock_performing()): continue
     options.append([distance/float(row.r),row])
- options.sort_custom(func(a,b):return a[0]<b[0])
+ options.sort_custom(func(a,b):
+  var ap:bool=a[1].get("event","")=="address"
+  var bp:bool=b[1].get("event","")=="address"
+  return ap if ap!=bp else a[0]<b[0])
  return options
 
 func refresh(eye: Vector3, gain: float) -> void:
@@ -137,19 +188,27 @@ func refresh(eye: Vector3, gain: float) -> void:
     muffled = false
   var id: String = row.id
   var score: float = (1.0-options[i][0])*weight + (.050 if assignment.has(id) else 0.)
-  if row.get("event","")=="clock" and not muffled: score+=1.
+  if row.get("event","")=="clock" and not muffled:score+=1.
+  if row.get("event","")=="address" and not muffled:score+=.96
+  if row.clip=="tide-basin" and not muffled:score+=.21
   final.append([score,id,row,p,muffled,weight,route])
  final.sort_custom(func(a,b):return a[0]>b[0])
  var count := 0
+ var programmes:={}
  for candidate: Array in final:
   if count >= AUDIBLE: break
   var id: String = candidate[1]
   var row: Dictionary = candidate[2]
   var key: String = row.clip
+  if programmes.has(key):continue
   var stream := clip_for(key)
   if stream == null: continue
   var speaker: AudioStreamPlayer3D = assignment.get(id)
   if speaker==null:
+   var offset := fmod(float(posmod(id.hash(),3169))*.037+Time.get_ticks_msec()*.001,stream.get_length())
+   if key=="clock-song":offset=day.clock_phase()
+   if row.get("event","")=="address":offset=address_phase(row.wing)
+   if offset>=stream.get_length():continue
    for available in players:
     if not available.playing and not amplitudes.has(available):
      speaker=available
@@ -160,14 +219,14 @@ func refresh(eye: Vector3, gain: float) -> void:
    speaker.stream=stream
    speaker.volume_db=-80.
    speaker.max_distance=row.r
-   var offset := fmod(float(posmod(id.hash(),3169))*.037+Time.get_ticks_msec()*.001,stream.get_length())
-   if key=="clock-song": offset=day.clock_phase()
    speaker.play(offset)
   speaker.position=candidate[3]
-  var bus: StringName = MIX_BUS if candidate[4] else "Master"
+  var bus:=output_bus(row,candidate[4])
   if speaker.bus!=bus: speaker.bus=bus
-  targets[speaker]=gain*float(candidate[5])*.67
-  sampled[id]={"clip":key,"path":candidate[6],"distance_m":snappedf(eye.distance_to(row.p),.01),"target_gain":snappedf(targets[speaker],.001)}
+  programmes[key]=true
+  var mix_level:=.79 if key=="tide-basin" else .67
+  targets[speaker]=gain*float(candidate[5])*mix_level
+  sampled[id]={"clip":key,"path":candidate[6],"distance_m":snappedf(eye.distance_to(row.p),.01),"target_gain":snappedf(targets[speaker],.001),"bus":bus}
   count+=1
 
 func _physics_process(dt: float) -> void:

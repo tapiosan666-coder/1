@@ -7,6 +7,8 @@ var panel_meshes:Dictionary={}
 var surface_shapes:Dictionary={}
 var cabin_displays:Dictionary={}
 var headhouse_finish:=StandardMaterial3D.new()
+var shaft_geometry:Dictionary={}
+var compiling_fixed_shaft:=false
 
 func shared_box(size:Vector3,material:Material) -> BoxMesh:
  var k:=[size,material]
@@ -46,9 +48,10 @@ func update_display(r:Dictionary) -> void:
   text+=("  ▲  " if int(r.target)>int(r.current) else "  ▼  ")+str(r.data.stops[r.target].label)
  if lcd.text!=text:lcd.text=text
 func boxnode(size:Vector3,pos:Vector3,material:Material,parent:Node3D,collision:bool=true,part:String="")->void:
- var mesh=MeshInstance3D.new()
- if not part.is_empty():mesh.name=part
- mesh.mesh=shared_box(size,material);mesh.position=pos;parent.add_child(mesh)
+ if not compiling_fixed_shaft or part=="ShaftRoof":
+  var mesh=MeshInstance3D.new()
+  if not part.is_empty():mesh.name=part
+  mesh.mesh=shared_box(size,material);mesh.position=pos;parent.add_child(mesh)
  if collision:
   var col=CollisionShape3D.new()
   if not part.is_empty():col.name=part+"Collision"
@@ -57,6 +60,10 @@ func boxnode(size:Vector3,pos:Vector3,material:Material,parent:Node3D,collision:
   col.shape=surface_shapes[size];col.position=pos;parent.add_child(col)
 func setup(data:Array,p:CharacterBody3D,materials:Dictionary,f:Font)->void:
  player=p;mats=materials;font=f
+ if ResourceLoader.exists("res://assets/v43/stream/shafts.res"):
+  var bank:Resource=load("res://assets/v43/stream/shafts.res")
+  if bank!=null and bank.get_meta("input_sha256","")==FileAccess.get_sha256("res://source/elevators-v7.json"):
+   shaft_geometry=bank.get_meta("meshes",{})
  headhouse_finish.albedo_color=Color("#b5c0bb");headhouse_finish.roughness=.76;headhouse_finish.metallic=.12
  add_child(preload("res://assets/v40/stream/lift_stair_guards.scn").instantiate())
  for d:Dictionary in data:
@@ -71,10 +78,10 @@ func setup(data:Array,p:CharacterBody3D,materials:Dictionary,f:Font)->void:
   for side in [-1,1]:boxnode(Vector3((w-float(d.door_width))*.5,2.35,.08),Vector3(side*(w+float(d.door_width))*.25,1.175,-dep/2),mats.wall_taupe,car)
   build_shaft(d,tangent,n)
   var gate=CollisionShape3D.new();var gate_shape=BoxShape3D.new();gate_shape.size=Vector3(d.door_width,2.2,.05);gate.shape=gate_shape;gate.position=Vector3(0,1.1,-dep/2+.02);car.add_child(gate)
-  var gate_mesh=MeshInstance3D.new();var gate_cube=BoxMesh.new();gate_cube.size=gate_shape.size;gate_cube.material=mats.metal;gate_mesh.mesh=gate_cube;gate_mesh.position=gate.position;car.add_child(gate_mesh)
+  var gate_mesh=MeshInstance3D.new();var gate_cube=shared_box(gate_shape.size,mats.metal);gate_mesh.mesh=gate_cube;gate_mesh.position=gate.position;car.add_child(gate_mesh)
   var car_panels:Array=[];var car_panel_cols:Array=[]
   for side in [-1,1]:
-   var panel=MeshInstance3D.new();var mesh=BoxMesh.new();mesh.size=Vector3(float(d.door_width)*.5-.008,2.2,.06);mesh.material=mats.metal;panel.mesh=mesh;panel.position=Vector3(side*float(d.door_width)*.25,1.1,-dep/2+.02);car.add_child(panel);car_panels.append(panel)
+   var panel=MeshInstance3D.new();var mesh=shared_box(Vector3(float(d.door_width)*.5-.008,2.2,.06),mats.metal);panel.mesh=mesh;panel.position=Vector3(side*float(d.door_width)*.25,1.1,-dep/2+.02);car.add_child(panel);car_panels.append(panel)
    var col=CollisionShape3D.new();var shape=BoxShape3D.new();shape.size=mesh.size;col.shape=shape;col.position=panel.position;car.add_child(col);car_panel_cols.append(col)
   var leaves:Array=[]
   for stop:Dictionary in d.stops:
@@ -82,7 +89,7 @@ func setup(data:Array,p:CharacterBody3D,materials:Dictionary,f:Font)->void:
    var safety=CollisionShape3D.new();var safety_shape=BoxShape3D.new();safety_shape.size=Vector3(d.door_width,2.25,.10);safety.shape=safety_shape;safety.position.y=1.125;leaf.add_child(safety);leaf.set_meta("gate",safety)
    var panels:Array=[]
    for side in [-1,1]:
-    var panel=MeshInstance3D.new();var pm=BoxMesh.new();pm.size=Vector3(float(d.door_width)*.5-.008,2.25,.08);pm.material=mats.metal;panel.mesh=pm;panel.position=Vector3(side*float(d.door_width)*.25,1.125,0);leaf.add_child(panel);panels.append(panel)
+    var panel=MeshInstance3D.new();var pm=shared_box(Vector3(float(d.door_width)*.5-.008,2.25,.08),mats.metal);panel.mesh=pm;panel.position=Vector3(side*float(d.door_width)*.25,1.125,0);leaf.add_child(panel);panels.append(panel)
    leaf.set_meta("panels",panels);var panel_cols:Array=[]
    for panel:MeshInstance3D in panels:
     var col=CollisionShape3D.new();var shape=BoxShape3D.new();shape.size=panel.mesh.size;col.shape=shape;col.position=panel.position;leaf.add_child(col);panel_cols.append(col)
@@ -93,6 +100,16 @@ func setup(data:Array,p:CharacterBody3D,materials:Dictionary,f:Font)->void:
   update_doors(r)
 func build_shaft(d:Dictionary,tangent:Vector3,n:Vector3)->void:
  var body=StaticBody3D.new();body.name="EnclosedShaft_"+str(d.id);body.position=Vector3(d.center[0],0,d.center[2]);body.basis=Basis(tangent,Vector3.UP,n);add_child(body)
+ var merged:ArrayMesh=shaft_geometry.get(str(d.id))
+ compiling_fixed_shaft=merged!=null
+ if compiling_fixed_shaft:
+  var exterior:=MeshInstance3D.new()
+  exterior.name="ShaftAndLandingFinishes"
+  exterior.mesh=merged
+  exterior.set_surface_override_material(0,mats.wall_taupe)
+  exterior.set_surface_override_material(1,mats.metal)
+  exterior.set_surface_override_material(2,headhouse_finish)
+  body.add_child(exterior)
  var low:float=d.stops[0].y-.30;var high:float=d.stops[-1].y+2.7;var w:float=d.width+.16;var dep:float=d.depth
  var door_local=body.to_local(Vector3(d.door_xz[0],0,d.door_xz[2]));var front:float=door_local.z;var back:float=dep*.5+.10;var length:float=back-front
  for side in [-1,1]:boxnode(Vector3(.16,high-low,length+.16),Vector3(side*(w*.5+.08),(high+low)*.5,(front+back)*.5),mats.wall_taupe,body)
@@ -114,6 +131,7 @@ func build_shaft(d:Dictionary,tangent:Vector3,n:Vector3)->void:
   var end:float=-dep*.5+.06;var start:float=front-.18
   boxnode(Vector3(clear+.12,.12,max(.08,end-start)),Vector3(0,stop.y-.06,(start+end)*.5),mats.metal,body)
   var marker=Label3D.new();marker.font=font;marker.text="EV  "+str(stop.label);marker.font_size=56;marker.pixel_size=.008;marker.position=Vector3(0,stop.y+2.48,front-.12);marker.rotation.y=PI;marker.scale.x=-1.0;marker.no_depth_test=false;body.add_child(marker)
+ compiling_fixed_shaft=false
 func update_doors(r:Dictionary)->void:
  update_display(r)
  var opened:bool=r.state=="open"

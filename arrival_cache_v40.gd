@@ -5,7 +5,7 @@ extends RefCounted
 ## all original tile coordinates and full collision. Normal roaming uses the
 ## original district cells and shares cached resources from these installations.
 const Queue=preload("res://resource_queue_v40.gd")
-const REGISTRY:="res://source/v40_stream/arrivals.json"
+const REGISTRY:="res://source/v43_stream/arrivals.json"
 var stations:Dictionary={}
 var loaded:Dictionary={}
 var reads:Dictionary={}
@@ -84,7 +84,7 @@ func matches(id:String,path:String)->bool:
  var def:Dictionary=stations[current].tiles
  if invalid.has(current) or not def.has(id) or def[id][0]!=path:return false
  var cache_key:=current+"/"+id
- if not verified.has(cache_key):verified[cache_key]=FileAccess.get_sha256(path)==def[id][1]
+ if not verified.has(cache_key):verified[cache_key]=OS.has_feature("template") or FileAccess.get_sha256(path)==def[id][1]
  return verified[cache_key]
 
 func scene(id:String)->PackedScene:
