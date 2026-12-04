@@ -14,6 +14,9 @@ var last_gain := -1.0
 var last_mix := -1.0
 var tile_clips: Array[AudioStream] = []
 var paving_clips: Array[AudioStream] = []
+var bridge_clips: Array[AudioStream] = []
+var spans: Array = []
+var on_span := false
 var step_phase := 0.0
 var sequence: int = 0
 var mix: float = 0.0
@@ -34,8 +37,12 @@ func setup(g: Node3D) -> void:
 	for index in CLIP_COUNT:
 		tile_clips.append(load("res://assets/v35/sound/tile_%d.wav" % index))
 		paving_clips.append(load("res://assets/v35/sound/paving_%d.wav" % index))
+	spans = game.read_json("res://assets/v44/acoustics/bridges.json")
+	for index in CLIP_COUNT:
+		bridge_clips.append(load("res://assets/v44/acoustics/span-step-%d.res" % index))
 	zone_position = game.player.global_position
 	outdoors = is_outdoor(zone_position)
+	on_span = on_bridge(zone_position)
 	mix = 1.0 if outdoors else 0.0
 	apply_mix()
 	interior.play()
@@ -64,6 +71,12 @@ func is_outdoor(point: Vector3) -> bool:
 			return false
 	return true
 
+func on_bridge(point: Vector3) -> bool:
+	for span: Dictionary in spans:
+		if absf(point.y-float(span.floor)) < 1.1 and absf(point.x-float(span.center[0])) < float(span.half[0]) and absf(point.z-float(span.center[1])) < float(span.half[1]):
+			return true
+	return false
+
 func apply_mix() -> void:
 	var gain: float = game.ui.settings.sound_level
 	if gain == last_gain and mix == last_mix:
@@ -89,6 +102,7 @@ func _physics_process(delta: float) -> void:
 		zone_cooldown = 0.33
 		zone_position = point
 		outdoors = is_outdoor(point)
+		on_span = on_bridge(point)
 	mix = move_toward(mix, 1.0 if outdoors else 0.0, delta * 1.2)
 	apply_mix()
 	if player.foot_travel <= 0.0001:
@@ -100,7 +114,8 @@ func _physics_process(delta: float) -> void:
 	if step_phase < 1.0:
 		return
 	step_phase = fmod(step_phase, 1.0)
-	var clip := (paving_clips if outdoors else tile_clips)[sequence % CLIP_COUNT]
+	var surface: Array[AudioStream] = bridge_clips if on_span else (paving_clips if outdoors else tile_clips)
+	var clip := surface[sequence % CLIP_COUNT]
 	var pitch: float = [0.98, 1.03, 0.95, 1.04, 1.0][sequence % CLIP_COUNT]
 	sequence += 1
 	if game.ui.settings.sound_level > 0.0 and steps != null:

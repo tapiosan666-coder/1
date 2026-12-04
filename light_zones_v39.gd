@@ -5,6 +5,7 @@ var day:Node
 var environment:Environment
 var eyes:=0.0
 var target_eyes:=0.0
+var last_adaptation:=Vector3.INF
 var timer:=0.0
 var bounce:=Color("#fff0d9")
 var target_bounce:=Color("#fff0d9")
@@ -39,6 +40,15 @@ func _physics_process(dt:float)->void:
    var q:=PhysicsRayQueryParameters3D.create(base,base+ray*25.,1,[game.player.get_rid()])
    var hit:=state.intersect_ray(q)
    if not hit.is_empty():cover+=1./3.
+  # A roof over a seat does not give an open terrace the fill of an enclosed shop.
+  # The room polygons also distinguish a roof café from the neighbouring deck.
+  var sound:Node=game.get_node_or_null("MallSound")
+  if cover>.25 and ((p.z< -183. and p.y> -1.) or p.y>15.9) and sound and sound.is_outdoor(p):
+   var sides:=0
+   for side:Vector3 in [Vector3.LEFT,Vector3.RIGHT,Vector3.FORWARD,Vector3.BACK]:
+    var opening:=PhysicsRayQueryParameters3D.create(base,base+side*10.+Vector3.UP*1.7,1,[game.player.get_rid()])
+    if state.intersect_ray(opening).is_empty():sides+=1
+   cover*=1.-.19*sides
   target_eyes=cover
   if p.y< -2.:target_eyes=maxf(target_eyes,.85)
   # The three envelope centres are well apart. Blend the fill across the
@@ -54,12 +64,15 @@ func _physics_process(dt:float)->void:
  bounce=bounce.lerp(target_bounce,1.-exp(-dt*1.5))
  var dusk:float=day.evening if day!=null else 0.0
  var night:float=day.night if day!=null else 0.0
- environment.tonemap_exposure=lerpf(.88+night*.19,1.04+night*.055,eyes)
+ var adaptation:=Vector3(eyes,dusk,night)
+ if last_adaptation.distance_squared_to(adaptation)<.000001 and bounce.is_equal_approx(target_bounce):return
+ last_adaptation=adaptation
+ environment.tonemap_exposure=lerpf(.88-.14*night,1.04-.065*night,eyes)
  # Under cover the bounce comes from the room. Outside the sky colours the
  # materials, while glazing and brushed metal keep their different roughness.
- environment.ambient_light_energy=lerpf(.50-.10*night,.46+.08*night,eyes)
+ environment.ambient_light_energy=lerpf(.50-.33*night,.46+.035*night,eyes)
  environment.ambient_light_sky_contribution=lerpf(.80,.26,eyes)
- environment.ambient_light_color=Color("#d5e5f8").lerp(Color("#c7c6cf"),dusk*.65).lerp(bounce,eyes)
+ environment.ambient_light_color=Color("#d5e5f8").lerp(Color("#c7c6cf"),dusk*.65).lerp(Color("#859dbf"),night).lerp(bounce,eyes)
 
 func select_portals(p:Vector3)->void:
  var options:Array=[]

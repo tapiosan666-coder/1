@@ -79,12 +79,12 @@ func _initialize() -> void:
   var face:=Node3D.new()
   own(clock,face,scene,["FaceFront","FaceEast","FaceBack","FaceWest"][ix])
   face.rotation.y=ix*PI/2.
-  face.position=Vector3(0,8.15,0)+face.basis.z*2.487
+  face.position=Vector3(0,data.dial_y,0)+face.basis.z*2.487
   for l in 2:
    var part:=MeshInstance3D.new();own(face,part,scene,["Hour","Minute"][l])
    part.mesh=hour if l==0 else minute;part.position.z=l*.07
  var bob:=MeshInstance3D.new();own(group,bob,scene,"Pendulum")
- bob.mesh=model(data.bob);bob.position.y=5.14;bob.set_script(load(LIB+"pendulum.gd"))
+ bob.mesh=model(data.bob);bob.position.y=data.pendulum_y;bob.set_script(load(LIB+"pendulum.gd"))
  var packed:=PackedScene.new()
  if packed.pack(scene)!=OK or ResourceSaver.save(packed,PACK,ResourceSaver.FLAG_COMPRESS)!=OK:quit(1);return
  var rows:Array=JSON.parse_string(FileAccess.get_file_as_string(INDEX))

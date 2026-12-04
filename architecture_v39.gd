@@ -42,6 +42,8 @@ func open_index() -> void:
  var records:Array=JSON.parse_string(record_file.get_as_text())
  record_file.close()
  for r:Dictionary in records:
+  # The complete bridge soffits are now native passage sections, with independent culling.
+  if str(r.id).begins_with("arch_"):continue
   var center:=Vector3(r.p[0],r.p[1],r.p[2])
   var cell:=Vector2i(floori(center.x/CELL),floori(center.z/CELL))
   r["position"]=center

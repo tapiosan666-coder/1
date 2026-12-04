@@ -59,7 +59,7 @@ func update_time()->void:
  if is_instance_valid(sun):
   # Sun-cover meshes are baked for the original direction. Change the mix, not their alignment.
   sun.light_color=Color("#fff0d7").lerp(Color("#ffc8a1"),evening*.85).lerp(Color("#cedffa"),night)
-  sun.light_energy=lerpf(lerpf(1.42,.90,evening),.48,night)
+  sun.light_energy=lerpf(lerpf(1.42,.72,evening),.073,night)
 
 func clock_phase()->float:
  return float(minute_of_day%5)*60.+second_of_minute

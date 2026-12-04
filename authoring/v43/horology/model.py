@@ -1,4 +1,4 @@
-"""Fabrication model of the four-faced time lantern and its three-span gallery. Metres, Y up."""
+"""Fabrication model of the four-faced time lantern and its twin edge bows. Metres, Y up."""
 import argparse
 import json
 import math
@@ -15,7 +15,8 @@ from geometry import Builder, UP, unit, v
 
 BRONZE, TRIM, BLUE, STONE, LENS = "B47D53", "DDB878", "276365", "C4B59F", "FFDFAC"
 TAU = math.tau
-CLOCK = v(0, 8.15, 0)
+DIAL_DROP = .68
+CLOCK = v(0, 8.15 - DIAL_DROP, 0)
 
 
 def sweep(b, points, profile, axis, color, mat):
@@ -64,26 +65,27 @@ def gallery(b):
             for j in range(bays):
                 p=a+(c-a)*((j+.5)/bays)+inside*.167-UP*.315
                 sweep(b,[p-u*.16-UP*.083,p+u*.16+UP*.083],section(.041,.036,.006),inside,TRIM,"metal")
-    # Three tied arches; below the open sky, springing from the built gallery lip.
-    for z, rise in [(-8.52,2.2),(0,3.05),(8.50,2.2)]:
-        def span(x,level):
-            return v(x,11.08+(1-(x/12.12)**2)*rise+level,z)
-        line=np.linspace(-12.12,12.12,37)
-        top=[span(x,0) for x in line]; lower=[span(x,-.19-.55*(1-(x/12.12)**2)) for x in line]
-        sweep(b,top,section(.25,.34,.042),v(0,0,1),BRONZE,"metal")
-        sweep(b,lower,section(.15,.20,.03),v(0,0,1),"447779","glaze")
-        for j in range(0,len(line)-1,3):
-            # Branching webs carry the ridge girder down to its lower chord.
-            t=top[j+1];b.beam(lower[j],t,.038,.055,TRIM,"metal")
-            b.beam(t,lower[j+3],.055,.038,TRIM,"metal")
-        for sign in [-1,1]:
-            a=v(sign*12.07,10.81,z);c=v(sign*12.07,11.28,z)
-            sweep(b,[a,c],section(.49,.58,.055),v(0,0,1),STONE,"stone")
-            for dx in [-.15,.15]:
-                b.beam(c+v(dx,-.03,-.19),c+v(dx,.045,-.19),.042,.036,BRONZE,"metal")
-    for x in [-7.0,0,7.0]:
-        ends=[v(x,11.08+(1-(x/12.12)**2)*r,z) for z,r in [(-8.52,2.2),(0,3.05),(8.50,2.2)]]
-        sweep(b,ends,section(.14,.17,.025),v(1,0,0),BRONZE,"metal")
+    # Spring each bow above the highest visitor eye. Four feet remain at the
+    # surveyed slab rim. The old third-floor diagonal chord crossed the dial.
+    for z in (-7.9, 7.9):
+        for sign in (-1, 1):
+            foot = v(sign*12.04, 10.78, z)
+            shoulder = v(sign*11.72, 13.76, z)
+            sweep(b, [foot,foot+UP*.30,shoulder], section(.26,.32,.045), v(0,0,1), BLUE, "glaze")
+            sweep(b, [foot,foot+UP*.20], section(.56,.62,.075), v(0,0,1), STONE, "stone")
+        line = np.linspace(-11.72,11.72,33)
+        def bow(x):
+            return v(x,13.76+1.31*(1-(x/11.72)**2),z)
+        curve = [bow(x) for x in line]
+        sweep(b,curve,section(.25,.36,.04),v(0,0,1),BRONZE,"metal")
+        lower=[pt-UP*(.16+.20*(1-(pt[0]/11.72)**2)) for pt in curve]
+        sweep(b,lower,section(.11,.13,.025),v(0,0,1),TRIM,"metal")
+        for i in range(0,32,4):
+            b.beam(lower[i],curve[i+2],.029,.035,TRIM,"metal",7)
+            b.beam(curve[i+2],lower[i+4],.035,.029,TRIM,"metal",7)
+    for x in [-2.98,2.98]:
+        ridge=13.76+1.31*(1-(x/11.72)**2)
+        sweep(b,[v(x,ridge,-7.9),v(x,ridge,7.9)],section(.24,.19,.035),v(1,0,0),BRONZE,"metal")
 
 
 def octagon(radius,cut,y):
@@ -93,7 +95,7 @@ def octagon(radius,cut,y):
 
 def shell(b, levels, colors, mat):
     for n,(low,high) in enumerate(zip(levels,levels[1:])):
-        a=octagon(*low);c=octagon(*high)
+        a=octagon(low[0],low[1],low[2]-DIAL_DROP);c=octagon(high[0],high[1],high[2]-DIAL_DROP)
         for j in range(8):
             k=(j+1)%8
             q=[a[j],a[k],c[k],c[j]]
@@ -133,11 +135,12 @@ def timepiece(b):
                        ["metal","glaze","opal","metal"][k],10)
         for sign in [-1,1]:
             pt=c+right*(.70*sign)+UP*2.48
-            apex=v(pt[0]*1.22,13.72,pt[2]*1.22)
-            b.beam(pt,apex,.039,.046,TRIM,"metal",9)
-            # Actual ties connect each suspension point to the crown's central structural arch.
-            arch=v(apex[0],11.08+(1-(apex[0]/12.12)**2)*3.05,0)
-            b.beam(apex,arch,.065,.081,BRONZE,"metal",10)
+            # Equalised rods converge at the twin ridge beams, leaving the
+            # viewing cone clear at all four faces and at the balcony rail.
+            end=v(math.copysign(2.98,pt[0]),13.76+1.31*(1-(2.98/11.72)**2)-.105,pt[2])
+            b.beam(pt,end,.04,.047,TRIM,"metal",10)
+            b.beam(pt,pt+(end-pt)*.11,.084,.066,BRONZE,"metal",10)
+
 
 
 def paintings(stage):
@@ -182,7 +185,7 @@ if __name__=='__main__':
     args.stage.mkdir(exist_ok=True,parents=True)
     b=Builder(args.stage,'B_hours_clock',[0,0,5.51],reach=42)
     gallery(b);timepiece(b);paintings(args.stage)
-    pieces={"case":b.write()}
+    pieces={"case":b.write(), "dial_y":float(CLOCK[1]), "pendulum_y":5.14-DIAL_DROP}
     pend=Builder(args.stage,"bob",[0,0,0])
     for x in [-.20,.20]:
         pend.beam(v(x,0,0),v(x*.40,-1.06,0),.021,.026,TRIM,"metal",9)

@@ -8,6 +8,7 @@ const MIX_BUS := "MallThroughWall"
 const STAGE := "res://assets/v43/soundstage/"
 const HALL_BUS := "ClockGalleryReflections"
 const SHOP_BUS := "RetailEarlyReflections"
+const SPAN := "res://assets/v44/acoustics/"
 const AUDIBLE := 4
 var staged_tracks := {}
 var people: Node
@@ -48,6 +49,14 @@ func setup(owner_game) -> void:
   item.p = game.v3(item.p)
   if item.has("door"): item.door = game.v3(item.door)
   register(item)
+ for span: Dictionary in game.read_json(SPAN+"bridges.json"):
+  var center:=Vector3(span.center[0],float(span.floor)+2.08,span.center[1])
+  var even_length:=float(span.half[0])>float(span.half[1])
+  if even_length:
+   for sign_:float in [-1.,1.]:
+    register({"id":str(span.id)+str(sign_),"p":center+Vector3(sign_*float(span.half[0])*.51,0,1.79),"r":21.,"clip":span.clip,"space":span.space})
+  else:
+   register({"id":span.id,"p":center+Vector3(3.44,0,0),"r":14.,"clip":span.clip,"space":span.space})
  for service: Dictionary in game.read_json("res://assets/v42/soundscape/tea.json"):
   register({"p":game.v3(service.p),"clip":"springwater","r":6.5,"id":service.id,"phase":service.phase,"chunk":service.chunk})
  for row: Dictionary in game.manifest.escalators:
@@ -101,13 +110,16 @@ func register(row: Dictionary) -> void:
 func cell_at(point: Vector3) -> Vector2i:
  return Vector2i(floori(point.x/CELL),floori(point.z/CELL))
 
-func clip_for(key: String) -> AudioStream:
+func clip_for(key: String, priority: int) -> AudioStream:
  if clips.has(key): return clips[key]
  if unavailable.has(key): return null
- if requested.has(key):return null
+ if requested.has(key):
+  if priority==Loader.FOREGROUND:Loader.prioritize(requested[key])
+  return null
  var path := DIRECTORY+key+".ogg" if key!="belt-drive" else "res://assets/v39field/belt-drive.ogg"
  if staged_tracks.has(key):path=STAGE+key+".res"
- if Loader.request(path,"AudioStream") != OK:
+ if key in ["reed-span","lantern-span"]:path=SPAN+key+".res"
+ if Loader.request(path,"AudioStream",false,ResourceLoader.CACHE_MODE_REUSE,priority) != OK:
   unavailable[key]=true
   return null
  requested[key]=path
@@ -168,8 +180,7 @@ func refresh(eye: Vector3, gain: float) -> void:
  if not requested.is_empty():finish_reads()
  sampled.clear()
  targets.clear()
- if gain<.001: return
- var options := rank_candidates(eye)
+ var options := rank_candidates(eye) if gain>=.001 else []
  var final := []
  # A close shop on the other side of a wall must not drown out activity in the same room.
  for i in mini(options.size(),10):
@@ -193,7 +204,17 @@ func refresh(eye: Vector3, gain: float) -> void:
   if row.clip=="tide-basin" and not muffled:score+=.21
   final.append([score,id,row,p,muffled,weight,route])
  final.sort_custom(func(a,b):return a[0]>b[0])
+ # Only retain pending reads a listener could still hear. During a building
+ # transfer an unplayed sound in the old hall must yield its I/O slot.
+ var local_keys:={}
+ for candidate: Array in final:
+  local_keys[candidate[2].clip]=true
+ for key:String in requested.keys():
+  if not local_keys.has(key):
+   Loader.abandon(requested[key])
+   requested.erase(key)
  var count := 0
+ var choice := 0
  var programmes:={}
  for candidate: Array in final:
   if count >= AUDIBLE: break
@@ -201,7 +222,8 @@ func refresh(eye: Vector3, gain: float) -> void:
   var row: Dictionary = candidate[2]
   var key: String = row.clip
   if programmes.has(key):continue
-  var stream := clip_for(key)
+  var stream := clip_for(key,Loader.FOREGROUND if choice<2 else Loader.NORMAL)
+  choice+=1
   if stream == null: continue
   var speaker: AudioStreamPlayer3D = assignment.get(id)
   if speaker==null:
