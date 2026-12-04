@@ -509,7 +509,7 @@ def grape_train(s,start,end,seed):
                 y=.046*k;r=.038*(1-k*.10)
                 s.lathe(top[0]+.019*math.sin(k*2.29),top[1]-y,top[2]+.023*math.cos(k*2.29),[(0,r*.44),(.018,r),(.042,r*.4)],['947b9a','b8a0b5','8e88a3'][k%3],6,'pigment')
 
-def water_belvedere():
+def water_belvedere(east_exit=False):
     s=Work('ReedBelvedere',43.55,0,-330.20,reach=94)
     # The platform starts on the north side of the existing boardwalk. It oversails
     # the old green bank, preserving both watercourse and the original through path.
@@ -531,12 +531,13 @@ def water_belvedere():
         for tri in [[0,2,1],[0,3,2]]:s.b.ground.extend([corners[i].tolist() for i in tri])
     for z in [.32,2.80,4.12,5.88]:
         for side in [-1,1]:
+            if east_exit and side==1 and z==4.12:continue
             x=side*(width(z)-.065);y=height(z)
             s.b.beam(v(x,-.015,z),v(x,y-.06,z),.086,.085,'6b6754','metal',8)
             s.b.beam(v(x,y,z),v(x,y+1.02,z),.031,.032,BRASS,'metal',8)
             s.block(x,y+.01,z,.087,1.0,.088,'65877a','metal')
     for side in [-1,1]:
-        knots=[.32,2.8,4.12,5.88]
+        knots=[.32,2.8] if east_exit and side==1 else [.32,2.8,4.12,5.88]
         for h,r,col in [(.34,.014,BRASS),(.66,.014,BRASS),(1.01,.046,TM)]:
             pts=[v(side*(width(z)-.065),height(z)+h,z) for z in knots]
             s.b.path(pts,r,col,'timber' if h>.95 else 'metal',7)

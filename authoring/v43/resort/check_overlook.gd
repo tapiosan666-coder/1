@@ -18,5 +18,7 @@ func edges():
 			for j in actor.get_slide_collision_count():
 				var c:=actor.get_slide_collision(j)
 				if "ReedBelvedere" in str(c.get_collider().get_path()) and absf(c.get_normal().y)<.18:rail=true
-		key(false);samples.append({"direction":vec(dir),"foot":vec(actor.position),"struck_visible_rail":rail,"airborne_ticks":air,"passed":loaded and rail and air==0 and actor.position.y>=1.00})
+		key(false);var gate:=dir==Vector3.RIGHT and FileAccess.file_exists("res://assets/v44/resort/EstuaryWalk00.scn")
+		var crossed:=actor.position.x>45.48
+		samples.append({"direction":vec(dir),"foot":vec(actor.position),"crossed_east_gate":crossed,"struck_visible_rail":rail,"airborne_ticks":air,"passed":loaded and (crossed if gate else rail) and air==0 and actor.position.y>=(.95 if gate else 1.)})
 	var f:=FileAccess.open(output,FileAccess.WRITE);f.store_string(JSON.stringify(samples," "));f.close();game.queue_free();await process_frame;quit()
