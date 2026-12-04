@@ -303,7 +303,12 @@ func facility_scene(path:String,host:Node3D,deadline:int,blocking:bool)->Node3D:
   job.start(scene,{})
   facility_builders[path]=job
  var builder=facility_builders[path]
- while builder.cursor<builder.count and (blocking or Time.get_ticks_usec()<deadline):builder.append_one(host)
+ while builder.cursor<builder.count and (blocking or Time.get_ticks_usec()<deadline):
+  var mounted:Node=builder.append_one(host)
+  if path==CORE_FACILITY and (mounted is NavigationRegion3D or mounted is NavigationLink3D):
+   # The server can publish several map iterations while a large floor
+   # assembles. Wait for the iteration following its last navigation part.
+   nav_before_core=NavigationServer3D.map_get_iteration_id(game.get_world_3d().navigation_map)
  if builder.cursor<builder.count:return null
  var room:Node3D=builder.root
  builder.release_state()
