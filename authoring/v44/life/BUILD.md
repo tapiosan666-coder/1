@@ -14,6 +14,9 @@ python authoring/v44/life/entrances_lobbies.py "$stage"
 godot --headless --script res://authoring/v44/life/connector_survey.gd -- "$stage/extras.json" "$stage/extra-clear.json"
 godot --headless --script res://authoring/v44/life/portal_survey.gd -- "$stage/extra-groups.json" "$stage/extra-approaches.json"
 python authoring/v44/life/make_schedule.py "$stage"
+python authoring/v44/life/workshop_lanes.py "$stage" prepare
+godot --headless --script res://authoring/v44/life/workshop_survey.gd -- "$stage/workshop-spans.json" "$stage/clear-street.json"
+python authoring/v44/life/workshop_lanes.py "$stage" apply
 godot --headless --fixed-fps 60 --script res://authoring/v44/life/verify_people.gd -- "$stage/trips-test.json"
 godot --headless --fixed-fps 60 --script res://authoring/v43/life/check_runtime.gd -- "$stage/main-test.json"
 ```

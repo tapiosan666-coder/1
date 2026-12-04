@@ -4,7 +4,8 @@ from pathlib import Path
 import collections,json,hashlib,math,sys
 root=Path(__file__).resolve().parents[3];stage=Path(sys.argv[1])
 def read(s):return json.loads((stage/s).read_bytes())
-def write(p,d):p.write_text(json.dumps(d,ensure_ascii=False,separators=(',',':')))
+def write(p,d):
+    scratch=p.with_name(p.name+'.tmp');scratch.write_text(json.dumps(d,ensure_ascii=False,separators=(',',':')));scratch.replace(p)
 def joined(*parts):
     route=[]
     for part in parts:
@@ -74,6 +75,23 @@ for _,idx,opts in sorted(queue):
             f=j/n;x=math.floor((p[0]+(q[0]-p[0])*f)/32);z=math.floor((p[2]+(q[2]-p[2])*f)/32)
             bucket=d['sectors'].setdefault(f'{x},{z}',[])
             if idx not in bucket:bucket.append(idx)
+# The three CSE basement workshop window bays extend from the north wall
+# of the 6 m concourse. Shift only the interior navigation lattice points
+# of this street, preserving every named shop threshold and stair landing.
+changed=[]
+for row in d['routes']:
+    if row['floor']!='C-B1':continue
+    for role in ('primary','alternative','excursion'):
+        tour=row if role=='primary' else row.get(role,{})
+        pts=tour.get('points',[])
+        for i,point in enumerate(pts):
+            if i in tour['stop_nodes'] or not (8.0<=point[0]<=64.0 and abs(point[1]+5.35)<.01 and abs(point[2]+196.5)<.012):continue
+            replacement=[point[0],point[1],-197.66]
+            pts[i]=replacement
+            for j in (i-1,i):
+                if j<0 or j+1>=len(pts):continue
+                changed.append({'id':row['id'],'variant':role,'path':pts[j:j+2]})
+write(stage/'basement-adjustments.json',changed)
 for bucket in d['sectors'].values():bucket.sort()
 out=root/'assets/v44/life/tours.json';write(out,d)
 write(stage/'schedule-summary.json',{'registered_trips':len(d['routes']),'travelers_by_new_activity':stats,'transfer_users_per_link':used,'unused_link_ids':[k for k in links if not used[k]],'surveyed_main_bridges_and_stair_flights':52})
