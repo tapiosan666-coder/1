@@ -1,111 +1,109 @@
 extends RefCounted
 
-## Small halls enter in one native read, instead of issuing a dependency load on
-## a remote renderer thread for every individual tile/shelf/texture. Records keep
-## all original tile coordinates and full collision. Normal roaming uses the
-## original district cells and shares cached resources from these installations.
+## Keep floor and display pages separate. Opening the station first requests
+## only the nearby collision page; each required scene requests its own page.
+## Promote bundled meshes and materials to their source paths so subsequent
+## unbundled cells can reuse the live resources. Drop pages after handover.
 const Queue=preload("res://resource_queue_v40.gd")
-const REGISTRY:="res://source/v43_stream/arrivals.json"
+const REGISTRY:="res://source/v44_stream/arrivals.json"
 var stations:Dictionary={}
+var pages:Dictionary={}
 var loaded:Dictionary={}
 var reads:Dictionary={}
 var invalid:Dictionary={}
-var current:String=""
-var queued_at:Dictionary={}
+var current:=""
 var verified:Dictionary={}
 var last_io_ms:=0.
+var started:int
 var backlog:Array=[]
 var paths_promoted:=0
+var peak_page_io_ms:=0.
 
 func setup()->void:
- if FileAccess.file_exists(REGISTRY):
-  var source:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(REGISTRY))
-  if source.get("format")==2:stations=source.stations
+ if not FileAccess.file_exists(REGISTRY):return
+ var catalog:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(REGISTRY))
+ if catalog.get("format")!=4:return
+ stations=catalog.stations
+ for station:Dictionary in stations.values():pages.merge(station.pages)
 
 func request(index:int,foreground:bool)->bool:
  var key:=str(index)
- if not stations.has(key) or invalid.has(key):return false
- if foreground:current=key
- if loaded.has(key) or reads.has(key):return true
- # At most one speculative station may compete with first-use district IO.
- if not foreground and (not reads.is_empty() or loaded.size()>=2):return false
- var path:String=stations[key].path
- queued_at[key]=Time.get_ticks_msec()
- if Queue.request(path,"Resource",false)!=OK:
-  invalid[key]=true
+ if not stations.has(key):return false
+ if not foreground:return false
+ if current!=key:release_target()
+ current=key
+ started=Time.get_ticks_usec()
+ last_io_ms=0.
+ return request_page(stations[key].first_page)
+
+func request_page(page:String)->bool:
+ if loaded.has(page) or reads.has(page):return true
+ if invalid.has(page) or not pages.has(page):return false
+ var path:String=pages[page].path
+ if Queue.request(path,"Resource",false,ResourceLoader.CACHE_MODE_REUSE,Queue.FOREGROUND)!=OK:
+  invalid[page]=true
   return false
- reads[key]=path
+ reads[page]=Time.get_ticks_usec()
  return true
 
 func poll(deadline:int)->void:
- for key:String in reads.keys():
-  var path:String=reads[key]
+ for page:String in reads.keys():
+  if Time.get_ticks_usec()>=deadline:return
+  var path:String=pages[page].path
   var status:=Queue.status(path)
   if status==ResourceLoader.THREAD_LOAD_IN_PROGRESS:continue
-  reads.erase(key)
-  if status!=ResourceLoader.THREAD_LOAD_LOADED:invalid[key]=true;continue
-  var resource:Resource=Queue.take(path)
-  if resource==null or not resource.has_meta("tiles"):invalid[key]=true;continue
-  if key!=current:continue
-  last_io_ms=Time.get_ticks_msec()-int(queued_at[key])
-  var aliases:Dictionary=resource.get_meta("external_paths")
-  loaded[key]={"tiles":resource.get_meta("tiles"),"aliases":aliases,"keys":aliases.keys(),"cursor":0}
-  backlog.append(key)
-  trim()
- # Register external dependencies incrementally; subsequent independent cells
- # may then reuse the already-uploaded mesh/texture by its original Godot path.
- while not backlog.is_empty() and Time.get_ticks_usec()<deadline:
-  var key:String=backlog.front()
-  if not loaded.has(key):backlog.pop_front();continue
-  var bank:Dictionary=loaded[key]
-  var keys:Array=bank.keys
-  var end:=mini(int(bank.cursor)+12,keys.size())
-  for i in range(bank.cursor,end):
-   var path:String=keys[i]
-   if not ResourceLoader.has_cached(path):
-    var native:Resource=bank.aliases[path]
-    native.take_over_path(path)
-    paths_promoted+=1
-  bank.cursor=end
-  if end==keys.size():
-   bank.aliases={}
-   bank.keys=[]
-   backlog.pop_front()
+  var began:int=reads[page]
+  reads.erase(page)
+  if status!=ResourceLoader.THREAD_LOAD_LOADED:
+   invalid[page]=true
+   continue
+  var bank:Resource=Queue.take(path)
+  if bank==null or not bank.has_meta("tiles"):
+   invalid[page]=true
+   continue
+  loaded[page]=bank.get_meta("tiles")
+  var aliases:Dictionary=bank.get_meta("external_paths",{})
+  if not aliases.is_empty():backlog.append({"paths":aliases.keys(),"aliases":aliases,"cursor":0})
+  var now:=Time.get_ticks_usec()
+  peak_page_io_ms=maxf(peak_page_io_ms,(now-began)*.001)
+  last_io_ms=(now-started)*.001
 
-func trim()->void:
- while loaded.size()>2:
-  for key:String in loaded.keys():
-   if key==current:continue
-   loaded.erase(key)
-   break
+ while not backlog.is_empty() and Time.get_ticks_usec()<deadline:
+  var job:Dictionary=backlog[0]
+  while job.cursor<job.paths.size() and Time.get_ticks_usec()<deadline:
+   var path:String=job.paths[job.cursor]
+   if not ResourceLoader.has_cached(path):
+    var resource:Resource=job.aliases[path]
+    resource.take_over_path(path)
+    paths_promoted+=1
+   job.cursor+=1
+  if job.cursor==job.paths.size():backlog.pop_front()
 
 func matches(id:String,path:String)->bool:
- if current=="" or not stations.has(current):return false
- var def:Dictionary=stations[current].tiles
- if invalid.has(current) or not def.has(id) or def[id][0]!=path:return false
- var cache_key:=current+"/"+id
- if not verified.has(cache_key):verified[cache_key]=OS.has_feature("template") or FileAccess.get_sha256(path)==def[id][1]
- return verified[cache_key]
+ if current.is_empty() or not stations[current].tiles.has(id):return false
+ var row:Array=stations[current].tiles[id]
+ if row[0]!=path or invalid.has(row[2]):return false
+ var key:=current+"/"+id
+ if not verified.has(key):verified[key]=OS.has_feature("template") or FileAccess.get_sha256(path)==row[1]
+ return verified[key]
 
 func scene(id:String)->PackedScene:
- if loaded.has(current):return loaded[current].tiles.get(id)
+ var page:String=stations[current].tiles[id][2]
+ if loaded.has(page):return loaded[page].get(id)
+ request_page(page)
  return null
 
 func input_bytes()->int:
- var bytes:=0
- for key:String in reads:bytes+=int(stations[key].compressed_bytes)
- for key:String in loaded:bytes+=int(stations[key].compressed_bytes)
- return bytes
+ var total:=0
+ for k:String in loaded:total+=int(pages[k].bytes)
+ for k:String in reads:total+=int(pages[k].bytes)
+ return total
 
 func release_target()->void:
- current=""
- # Attached nodes own their geometry. Drop the complete station scene set and
- # all its unused dependencies rather than retaining inactive halls in RAM.
- loaded.clear()
- backlog.clear()
-
-func finish()->void:
- for key:String in reads:Queue.abandon(reads[key])
+ for page:String in reads:Queue.abandon(pages[page].path)
  reads.clear()
  loaded.clear()
  backlog.clear()
+ current=""
+
+func finish()->void:release_target()

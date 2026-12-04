@@ -36,7 +36,7 @@ func prepare(id:String,deadline_usec:int)->bool:
 		if state==ResourceLoader.THREAD_LOAD_IN_PROGRESS:return false
 		if state==ResourceLoader.THREAD_LOAD_LOADED:packed=Loader.take(path)
 		pending.erase(path)
-	elif not Loader.dummy:
+	else:
 		if pending.size()>=3:
 			for other:String in pending.keys():
 				var status:=Loader.status(other)

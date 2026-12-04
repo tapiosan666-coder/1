@@ -8,6 +8,8 @@ const DIRECTORY := "res://assets/v40retail/sales/"
 const REQUESTS := 8
 const WALK_BUDGET_US := 1350
 var catalog: Dictionary = {}
+var bay_paths:Dictionary={}
+var bay_bounds:Dictionary={}
 var records: Dictionary = {}
 var rooms_by_cell: Dictionary = {}
 var dependencies: Array = []
@@ -37,6 +39,13 @@ func setup(g) -> void:
    dependencies=manifest.get("dependencies",[])
    store_inputs=manifest.get("store_inputs",{})
    native_enabled=not store_inputs.is_empty()
+ var bay_catalog:="res://assets/v44/stream/shop-bays/index.json"
+ if native_enabled and FileAccess.file_exists(bay_catalog):
+  var bays:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(bay_catalog))
+  bay_paths=bays.paths
+  bay_bounds=bays.bounds
+  for id:String in bay_paths:
+   if catalog.has(id):catalog[id].parts=bay_paths[id].size()
  super.setup(g)
  for store: Dictionary in data.stores:
   records[store.id]=store
@@ -76,6 +85,7 @@ func plan(point: Vector3, facing: Vector3, arrival_only: bool) -> Array[Dictiona
  return result
 
 func part_path(id: String, index: int) -> String:
+ if bay_paths.has(id):return bay_paths[id][index]
  if index==0 and id in ["A1F-021","A1F-046","B1-010"]:
   return "res://assets/v40/density/retail/legacy/"+id+"-00.scn"
  return DIRECTORY + id + "-%02d.scn"%index
@@ -88,30 +98,31 @@ func finish_job(store: Dictionary, job: Dictionary) -> void:
 
 func attach(store: Dictionary, job: Dictionary, scene: PackedScene, deadline:int=9223372036854775807) -> void:
  var begin:=Time.get_ticks_usec()
- var section:Node3D=job.get("section")
- if section==null:
-  section=scene.instantiate() as Node3D
-  Budget.record_unit(&"instantiate_room_part",begin)
-  for owned:Node in section.find_children("*","",true,false):owned.owner=null
-  job.section=section
  if job.holder==null:
   var holder:=Node3D.new()
   holder.name="Sales_"+str(store.id).validate_node_name()
   job.holder=holder
   add_child(holder)
- # Keep original Sales_ID/fixture-ID paths, activate at most one fixture or
- # draw batch beyond the deadline, and only classify newly attached geometry.
- var runtime=game.get_node("V30_Runtime")
- while section.get_child_count()>0:
+ var builder=job.get("builder")
+ if builder==null:
+  builder=preload("res://zone_builder_v40.gd").new()
+  builder.start(scene,{})
+  # Retail parts are native, untransformed containers. Replay their tree
+  # beneath the original store name, keeping path-addressable furnishings.
+  builder.flatten_into_host=true
+  builder.root=job.holder
+  builder.parents[builder.state.get_node_path(0)]=job.holder
+  builder.cursor=1
+  job.builder=builder
+ var runtime=initial_stream if is_instance_valid(initial_stream) else game.get_node("V30_Runtime")
+ while builder.cursor<builder.count:
   if Time.get_ticks_usec()>=deadline:return
   var unit_start:=Time.get_ticks_usec()
-  var child:=section.get_child(0)
-  section.remove_child(child)
-  job.holder.add_child(child)
+  var child:Node=builder.append_one(job.holder)
   if child is MultiMeshInstance3D and runtime.sun_cover!=null:runtime.sun_cover.prepare_one(child)
-  Budget.record_unit(&"activate_fixture",unit_start)
- section.free()
- job.section=null
+  Budget.record_unit(&"activate_fixture_node",unit_start)
+ builder.release_state()
+ job.erase("builder")
  parts_attached+=1
  peak_part_usec=maxi(peak_part_usec,Time.get_ticks_usec()-begin)
  job.next+=1
@@ -119,7 +130,7 @@ func attach(store: Dictionary, job: Dictionary, scene: PackedScene, deadline:int
 
 func abandon(id: String) -> void:
  var job: Dictionary=jobs[id]
- if is_instance_valid(job.get("section")):job.section.free()
+ if job.has("builder"):job.builder.release_state()
  if is_instance_valid(job.holder):
   remove_child(job.holder)
   job.holder.queue_free()
@@ -128,25 +139,78 @@ func abandon(id: String) -> void:
 # Source projects allow editing original kit/model files. A stale fitting in
 # one wing should fall back for its stores without invalidating other wings.
 # Release PCKs contain the verified derived resources used by the exporter.
+class SourceCheck:
+ extends RefCounted
+ var inputs:Dictionary={}
+ var results:Dictionary={}
+ func run()->void:
+  for index:int in inputs:
+   var recipe:Array=inputs[index]
+   var digest:String
+   if recipe.size()>2:
+    digest=FileAccess.get_file_as_string(recipe[0]).replace("\r","").get_slice("[params]",1).strip_edges().sha256_text()
+   else:digest=FileAccess.get_sha256(recipe[0])
+   results[index]=digest==str(recipe[1])
+
+var in_flight_check:SourceCheck
+var check_task:=-1
+
 func verify_room(id:String,deadline:int)->bool:
  if verified_stores.has(id) or OS.has_feature("template"):return true
- for index in store_inputs[id]:
-  if not checked_inputs.has(index):
-   if Time.get_ticks_usec()>=deadline:return false
-   var input:Array=dependencies[index]
-   var digest:String
-   if input.size()>2:
-    var text:=FileAccess.get_file_as_string(input[0]).replace("\r","")
-    digest=text.get_slice("[params]",1).strip_edges().sha256_text()
-   else:digest=FileAccess.get_sha256(input[0])
-   checked_inputs[index]=digest==str(input[1])
-  if not checked_inputs[index]:
+ var blocking:=deadline==9223372036854775807
+ if check_task>=0:
+  if not blocking and not WorkerThreadPool.is_task_completed(check_task):return false
+  WorkerThreadPool.wait_for_task_completion(check_task)
+  checked_inputs.merge(in_flight_check.results)
+  in_flight_check=null
+  check_task=-1
+ var needed:Dictionary={}
+ for index:int in store_inputs[id]:
+  if not checked_inputs.has(index):needed[index]=dependencies[index]
+  elif not checked_inputs[index]:
    catalog.erase(id)
    return true
+ if not needed.is_empty():
+  in_flight_check=SourceCheck.new()
+  in_flight_check.inputs=needed
+  check_task=WorkerThreadPool.add_task(in_flight_check.run,false,"Validate store source "+id)
+  if blocking:return verify_room(id,deadline)
+  return false
  verified_stores[id]=true
  return true
 
-func run_jobs(wanted: Array[Dictionary], until_usec: int) -> bool:
+func hidden_display(id:String,index:int,point:Vector3,facing:Vector3)->bool:
+ if not point.is_finite() or not bay_paths.has(id):return false
+ var footprint:Array=bay_bounds.get(bay_paths[id][index],[])
+ if footprint.is_empty():return false
+ var delta:=Vector2(footprint[0]-point.x,footprint[1]-point.z)
+ var radius:=float(footprint[2])
+ return delta.length()>18.+radius and delta.dot(Vector2(facing.x,facing.z).normalized()) < -4.-radius
+
+func new_job(id:String,point:Vector3,facing:Vector3)->Dictionary:
+ var front:Array[int]=[]
+ var rear:Array[int]=[]
+ for index in int(catalog[id].parts):
+  if hidden_display(id,index,point,facing):rear.append(index)
+  else:front.append(index)
+ var first_count:=front.size()
+ front.append_array(rear)
+ return {"next":0,"holder":null,"sequence":front,"first_count":first_count,"first_point":point,"first_facing":facing}
+
+func required_parts(job:Dictionary,id:String,point:Vector3,facing:Vector3)->int:
+ if point==job.first_point and facing==job.first_facing:return job.first_count
+ if not point.is_finite():return job.sequence.size()
+ # A different transfer can target the same shop before its rear stock
+ # finished. Include anything in the new view, keeping in-flight order.
+ for i in range(job.sequence.size()-1,job.next-1,-1):
+  if not hidden_display(id,job.sequence[i],point,facing):return i+1
+ return job.next
+
+func commit_arrival(point:Vector3,facing:Vector3)->void:
+ if native_enabled:queue_walk(point,facing)
+ else:update_near()
+
+func run_jobs(wanted: Array[Dictionary], until_usec: int,point:Vector3=Vector3.INF,facing:Vector3=Vector3.ZERO) -> bool:
  var needs: Dictionary={}
  for row: Dictionary in wanted:
   if not active.has(row.store.id):needs[row.store.id]=true
@@ -166,7 +230,7 @@ func run_jobs(wanted: Array[Dictionary], until_usec: int) -> bool:
   if not catalog.has(store.id):
    super.install_store(store)
    continue
-  if not jobs.has(store.id):jobs[store.id]={"next":0,"holder":null}
+  if not jobs.has(store.id):jobs[store.id]=new_job(store.id,point,facing)
   var job: Dictionary=jobs[store.id]
   var count:=int(catalog[store.id].parts)
   if count==0:
@@ -176,9 +240,10 @@ func run_jobs(wanted: Array[Dictionary], until_usec: int) -> bool:
    job.holder=empty
    finish_job(store,job)
    continue
-  var ahead:=int(job.next)+int(is_instance_valid(job.get("section")))
-  for i in range(ahead,count):
-   var path:=part_path(store.id,i)
+  var goal:=required_parts(job,store.id,point,facing)
+  var ahead:=int(job.next)+int(job.has("builder"))
+  for i in range(ahead,goal):
+   var path:=part_path(store.id,job.sequence[i])
    if not loads.has(path):
     if loads.size()>=REQUESTS:break
     var issued:=Time.get_ticks_usec()
@@ -193,12 +258,12 @@ func run_jobs(wanted: Array[Dictionary], until_usec: int) -> bool:
     loads[path]=store.id
    if Time.get_ticks_usec()>=until_usec:return false
   if not jobs.has(store.id):continue
-  while int(job.next)<count:
-   if is_instance_valid(job.get("section")):
+  while int(job.next)<goal:
+   if job.has("builder"):
     attach(store,job,null,until_usec)
     if Time.get_ticks_usec()>=until_usec:return false
     continue
-   var path:=part_path(store.id,job.next)
+   var path:=part_path(store.id,job.sequence[job.next])
    if not loads.has(path):break
    var state:=ImportQueueV40.status(path)
    if state==ResourceLoader.THREAD_LOAD_IN_PROGRESS:break
@@ -212,7 +277,11 @@ func run_jobs(wanted: Array[Dictionary], until_usec: int) -> bool:
    attach(store,job,packed,until_usec)
    if Time.get_ticks_usec()>=until_usec:return false
   if loads.size()>=REQUESTS:break
- return needs.keys().all(func(id):return active.has(id))
+ for id:String in needs:
+  if active.has(id):continue
+  if not jobs.has(id):return false
+  if int(jobs[id].next)<required_parts(jobs[id],id,point,facing):return false
+ return true
 
 func prefetch_arrival(point:Vector3,facing:Vector3)->void:
  # Start destination stock I/O with the world/floor request. The tail part
@@ -228,7 +297,14 @@ func prefetch_arrival(point:Vector3,facing:Vector3)->void:
   if not catalog.has(id):continue
   var count:=int(catalog[id].parts)
   if count==0:continue
-  for i:int in [count-1,0]:
+  var front:=count-1
+  if bay_paths.has(id):
+   for index in count:
+    var path:=part_path(id,index)
+    if bay_bounds.has(path) and not hidden_display(id,index,point,facing):
+     front=index
+     break
+  for i:int in [front,0]:
    if loads.size()>=REQUESTS/2 or Time.get_ticks_usec()>=deadline:return
    var path:=part_path(id,i)
    if not loads.has(path) and ImportQueueV40.request(path,"PackedScene")==OK:loads[path]=id
@@ -239,7 +315,7 @@ func prepare_arrival(point:Vector3,facing:Vector3,deadline_usec:int)->bool:
   arrival_point=point
   arrival_facing=facing
   arrival_ids=plan(point,facing,true)
- return run_jobs(arrival_ids,deadline_usec)
+ return run_jobs(arrival_ids,deadline_usec,point,facing)
 
 func prepare_near(point:Vector3,deadline_usec:int)->bool:
  if not native_enabled:return super.prepare_near(point,deadline_usec)
@@ -296,7 +372,7 @@ func install_store(store:Dictionary)->void:
   super.install_store(store)
   return
  if active.has(store.id):return
- if not jobs.has(store.id):jobs[store.id]={"next":0,"holder":null}
+ if not jobs.has(store.id):jobs[store.id]=new_job(store.id,Vector3.INF,Vector3.ZERO)
  var job:Dictionary=jobs[store.id]
  var count:=int(catalog[store.id].parts)
  if count==0:
@@ -306,9 +382,9 @@ func install_store(store:Dictionary)->void:
   job.holder=empty
   finish_job(store,job)
   return
- if is_instance_valid(job.get("section")):attach(store,job,null)
+ if job.has("builder"):attach(store,job,null)
  for i in range(job.next,count):
-  var path:=part_path(store.id,i)
+  var path:=part_path(store.id,job.sequence[i])
   var packed:PackedScene
   if loads.has(path):
    packed=ImportQueueV40.take_forced(path)
@@ -350,8 +426,12 @@ func _walk_stream_step(delta:float,deadline:int)->void:
 
 
 func _exit_tree()->void:
+ if check_task>=0:
+  WorkerThreadPool.wait_for_task_completion(check_task)
+  check_task=-1
+ in_flight_check=null
  for path:String in loads:ImportQueueV40.abandon(path)
  loads.clear()
  for job:Dictionary in jobs.values():
-  if is_instance_valid(job.get("section")):job.section.free()
+  if job.has("builder"):job.builder.release_state()
  super._exit_tree()

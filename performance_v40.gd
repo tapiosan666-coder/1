@@ -11,6 +11,11 @@ var previous:int
 var due:int
 var first_ready:int
 var first_present:int
+var input_start:=0
+var input_camera:=Transform3D.IDENTITY
+var input_kind:=""
+var input_presented:=false
+var input_to_display_us:=0
 var intervals:=PackedInt32Array()
 var backlog:Array=[]
 var accumulator:=preload("res://performance_summary_v40.gd").new()
@@ -48,7 +53,7 @@ func setup(scene:Node3D)->void:
  use_viewport_timing=DisplayServer.get_name()!="headless" and RenderingServer.get_rendering_device()!=null
  if use_viewport_timing:
   RenderingServer.viewport_set_measure_render_time(sensor_view,true)
-  RenderingServer.frame_post_draw.connect(presented)
+ if DisplayServer.get_name()!="headless":RenderingServer.frame_post_draw.connect(presented)
  backlog.append({"type":"session","build":ProjectSettings.get_setting("application/config/version"),"wall_utc":Time.get_datetime_string_from_system(true),"godot":Engine.get_version_info().string,"os":OS.get_name(),"cpu":OS.get_processor_name(),"adapter":RenderingServer.get_video_adapter_name(),"renderer":RenderingServer.get_current_rendering_method(),"viewport":str(get_viewport().get_visible_rect().size),"physics_hz":Engine.physics_ticks_per_second,"fps_cap":Engine.max_fps,"vsync":DisplayServer.window_get_vsync_mode() if DisplayServer.get_name()!="headless" else -1,"metrics_begin_since_engine_start_us":created_usec,"interval_units":"microseconds; process frame intervals include CPU, GPU waits, VSync and system load","viewport_timing":use_viewport_timing})
  if DisplayServer.get_name()!="headless":DisplayServer.window_set_title("FIND YOURSELF v%s" % ProjectSettings.get_setting("application/config/version"))
  var writer_result:=writer.start(writer_loop,Thread.PRIORITY_LOW)
@@ -61,12 +66,36 @@ func start_meter()->void:
   executable=ProjectSettings.globalize_path("res://platform/v40/process-meter.exe")
  if FileAccess.file_exists(executable):
   meter_started=OS.create_process(executable,[str(OS.get_process_id()),working_set_file])>0
+func _input(event:InputEvent)->void:
+ if first_present==0 or input_start>0 or not is_instance_valid(game.player) or not game.player.input_enabled:return
+ if event is InputEventMouseMotion and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED and event.screen_relative.length_squared()>0.:
+  input_kind="camera"
+ elif event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode in [KEY_W,KEY_S,KEY_A,KEY_D] or event.keycode in [KEY_W,KEY_S,KEY_A,KEY_D]):
+  input_kind="walk"
+ else:return
+ input_start=Time.get_ticks_usec()
+ input_camera=game.player.camera.global_transform
+
 func presented()->void:
- if first_ready>0 and first_present==0 and game.visible and not get_viewport().disable_3d:
-  first_present=Time.get_ticks_usec()
-  backlog.append({"type":"first_present_after_ready","engine_us":first_present})
-  RenderingServer.frame_post_draw.disconnect(presented)
+ if first_ready==0 or not game.visible or get_viewport().disable_3d:return
+ var now:=Time.get_ticks_usec()
+ if first_present==0:
+  first_present=now
+  backlog.append({"type":"first_present_after_ready","engine_us":now,"startup_timeline":stream.profile_spans if is_instance_valid(stream) else []})
   flush()
+ if input_start==0 or input_presented:return
+ var current:Transform3D=game.player.camera.global_transform
+ var turned:=input_camera.basis.get_rotation_quaternion().angle_to(current.basis.get_rotation_quaternion())>.0001
+ var delta:=current.origin-input_camera.origin
+ if (turned if input_kind=="camera" else Vector2(delta.x,delta.z).length()>.001):
+  input_presented=true
+  input_to_display_us=now-input_start
+  backlog.append({"type":"first_player_input_presented","kind":input_kind,"input_engine_us":input_start,"engine_us":now,"input_to_present_us":now-input_start})
+  flush()
+  RenderingServer.frame_post_draw.disconnect(presented)
+ elif now-input_start>3000000:
+  # A movement key against a wall cannot establish a visible response.
+  input_start=0
 func toggle()->void:
  if not is_instance_valid(window):
   window=Label.new()
@@ -114,10 +143,10 @@ func snapshot()->Dictionary:
  return r
 func draw_readout()->void:
  if not is_instance_valid(window) or not window.visible:return
- window.text="F9   PERFORMANCE   ·   %s\n%5.1f FPS    %6.1f ms   ·   P99 %6.1f ms\nRSS %s MiB   ·   Cells %d   ·   Queue %d + %d\nDraws %d   ·   GPU %s ms"%[
+ window.text="F9   PERFORMANCE   ·   %s\n%5.1f FPS    %6.1f ms   ·   P99 %6.1f ms\nRSS %s MiB   ·   Cells %d   ·   Queue %d + %d\nDraws %d   ·   GPU %s ms   ·   P95 %6.1f ms\nFirst world %.2f s   ·   Input→camera %s"%[
   interval_phase,Engine.get_frames_per_second(),float(last_row.get("mean_us",0))*.001,float(last_row.get("p99_us",0))*.001,
   str(roundi(last_rss_kib/1024.)) if last_rss_kib>=0 else "—",last_row.get("resident_cells",0),last_row.get("queued_cells",0),last_row.get("pending_io",0),last_row.get("draw_calls",0),
-  "%.2f"%last_row.viewport_gpu_ms if last_row.get("viewport_gpu_ms",-1.)>0. else "—"]
+  "%.2f"%last_row.viewport_gpu_ms if last_row.get("viewport_gpu_ms",-1.)>0. else "—",float(last_row.get("p95_us",0))*.001,first_present*.000001,"%.1f ms"%(input_to_display_us*.001) if input_presented else "待機中"]
 func collect()->void:
  var r:=snapshot()
  var ordered:=intervals.duplicate()
@@ -126,7 +155,10 @@ func collect()->void:
   var sum:=0
   for t:int in ordered:sum+=t
   r.mean_us=float(sum)/ordered.size()
+  r.p95_us=ordered[ceili(ordered.size()*.95)-1]
   r.p99_us=ordered[ceili(ordered.size()*.99)-1]
+  r.sample_count=ordered.size()
+  r.max_us=ordered[-1]
  last_row=r.duplicate()
  r.frame_intervals_us=Array(intervals)
  backlog.append(r)

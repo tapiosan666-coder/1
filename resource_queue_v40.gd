@@ -64,12 +64,6 @@ static func request(path:String,hint:String="",_subthreads:bool=false,cache:Reso
 			item.state=ResourceLoader.THREAD_LOAD_LOADED
 			entries[path]=item
 			return OK
-	if dummy:
-		item.value=ResourceLoader.load(path,hint,cache)
-		if item.value==null:return ERR_CANT_OPEN
-		item.state=ResourceLoader.THREAD_LOAD_LOADED
-		entries[path]=item
-		return OK
 	entries[path]=item
 	waiting.append(path)
 	# Actual admission happens on poll/frame. Other demand in this same frame
@@ -117,7 +111,7 @@ static func collect_completed()->void:
 		finish(path,resource)
 
 static func pump()->void:
-	if dummy or closing:return
+	if closing:return
 	if not active.is_empty():collect_completed()
 	if waiting.is_empty():return
 	ensure_limit()
@@ -189,7 +183,6 @@ static func abandon(path:String)->void:
 	# after completion. Another same-path consumer may rejoin it beforehand.
 
 static func drain_abandoned(maximum:int=3)->void:
-	if dummy:return
 	if maximum>=10000:
 		# SceneTree teardown: never start queued work while owners are exiting.
 		collect_completed()

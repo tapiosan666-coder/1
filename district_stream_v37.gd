@@ -6,7 +6,7 @@ const RADIUS := 65.
 const RETAIN := 83.
 const DIRECTORY := "res://assets/v38/districts/"
 const Loader:=preload("res://resource_queue_v40.gd")
-const FOREST:="res://assets/v40/public/greenbelt.scn"
+const FOREST:="res://assets/v44/stream/woodland/horizon.scn"
 var greenbelt_ready:=false
 var greenbelt_requested:=false
 var game:Node3D
@@ -21,7 +21,8 @@ var fitout_extents:Dictionary={}
 const GALLERY_CATALOGS := [
  "res://assets/v41/landmarks/index.json", "res://assets/v41/frontages/index.json", "res://assets/v41/roof-rest/index.json",
  "res://assets/v42/commons/index.json", "res://assets/v43/retail/index.json", "res://assets/v42/gardens/index.json",
- "res://assets/v43/resort/index.json"
+ "res://assets/v43/resort/index.json", "res://assets/v44/resort/index.json", "res://assets/v44/stream/woodland/index.json",
+ "res://assets/v44/retail/index.json","res://assets/v44/passages/index.json"
 ]
 var gallery_heights:Dictionary={}
 var gallery_vistas:Dictionary={}
@@ -42,7 +43,8 @@ var staged: Dictionary = {}
 var last:=Vector3.INF
 var elapsed:=0.
 var loaded_cells:=0
-var use_worker:=false
+var use_worker:=true
+var staging_jobs:Dictionary={}
 var light_grid:Dictionary={}
 var entrance_lights:Array[SpotLight3D]=[]
 const TASK_CATALOG := "res://assets/v43/lighting/shelf-sources.json"
@@ -54,8 +56,6 @@ var task_lights_requested:=false
 func setup(scene:Node3D) -> void:
 	name="V37_Districts"
 	game=scene
-	var adapter:=RenderingServer.get_video_adapter_name().to_lower()
-	use_worker=not adapter.is_empty()
 	var rows:Dictionary=scene.read_json("res://source/v38/cells.json")
 	for key:String in rows:
 		register_cell(key,scene.v3(rows[key]))
@@ -69,6 +69,7 @@ func setup(scene:Node3D) -> void:
 				var source:Vector3=scene.v3(light[0])
 				register_light(source,source.direction_to(scene.v3(light[1])),Color(light[2]))
 	for catalog:String in GALLERY_CATALOGS:
+		if not FileAccess.file_exists(catalog):continue
 		for row:Array in scene.read_json(catalog):
 			var path:String=row[0]
 			var extent:=float(row[4])
@@ -247,6 +248,12 @@ func collect_arrival(point:Vector3) -> void:
 			if not arrival_cells.has(key):
 				Loader.abandon(cell_scene(key))
 				pending.erase(key)
+	for key:String in staging_jobs.keys():
+		if not arrival_cells.has(key):
+			var job=staging_jobs[key]
+			if is_instance_valid(job.root):job.root.queue_free()
+			job.release_state()
+			staging_jobs.erase(key)
 	for key:String in staged.keys():
 		if not arrival_cells.has(key):
 			staged[key].free()
@@ -260,12 +267,29 @@ func prepare_greenbelt()->bool:
 		if state==ResourceLoader.THREAD_LOAD_IN_PROGRESS:return false
 		if state==ResourceLoader.THREAD_LOAD_LOADED:scene=Loader.take(FOREST)
 		greenbelt_requested=false
-	elif not Loader.dummy and Loader.request(FOREST,"PackedScene")==OK:
+	elif Loader.request(FOREST,"PackedScene")==OK:
 		greenbelt_requested=true
 		return false
 	if scene==null:scene=load(FOREST)
 	add_child(scene.instantiate())
 	greenbelt_ready=true
+	return true
+
+func stage_native(key:String,scene:PackedScene,deadline:int)->bool:
+	var job=staging_jobs.get(key)
+	if job==null:
+		job=preload("res://zone_builder_v40.gd").new()
+		job.start(scene,{})
+		staging_jobs[key]=job
+	var runtime:=game.get_node("V30_Runtime")
+	while job.cursor<job.count and Time.get_ticks_usec()<deadline:
+		var node:Node=job.append_one(self)
+		if node is GeometryInstance3D and runtime.sun_cover!=null:runtime.sun_cover.prepare_one(node)
+	if job.cursor<job.count:return false
+	staged[key]=job.root
+	job.root.set_meta("v44_native_mount",true)
+	job.release_state()
+	staging_jobs.erase(key)
 	return true
 
 func prepare_arrival(point:Vector3,deadline_usec:int) -> bool:
@@ -275,6 +299,9 @@ func prepare_arrival(point:Vector3,deadline_usec:int) -> bool:
 	for key:String in arrival_cells:
 		if live.has(key) or staged.has(key) or missing.has(key):continue
 		if Time.get_ticks_usec()>=deadline_usec:return false
+		if staging_jobs.has(key):
+			stage_native(key,null,deadline_usec)
+			continue
 		var path:=cell_scene(key)
 		var packed:PackedScene
 		if pending.has(key):
@@ -292,7 +319,7 @@ func prepare_arrival(point:Vector3,deadline_usec:int) -> bool:
 			continue
 		else:packed=load(path)
 		if packed!=null:
-			staged[key]=packed.instantiate()
+			stage_native(key,packed,deadline_usec)
 		else:
 			push_error("売場区画を開けません: "+key)
 			missing[key]=true
@@ -320,9 +347,9 @@ func attach(key:String,packed:PackedScene) -> void:
 		node=staged[key]
 		staged.erase(key)
 	else:node=packed.instantiate()
-	add_child(node)
+	if node.get_parent()==null:add_child(node)
 	var runtime:Node=game.get_node("V30_Runtime")
-	if runtime.sun_cover!=null:runtime.sun_cover.prepare(node)
+	if not node.has_meta("v44_native_mount") and runtime.sun_cover!=null:runtime.sun_cover.prepare(node)
 	live[key]=node
 	loaded_cells+=1
 	preload("res://stream_budget_v40.gd").record_unit(&"district_mount",started)
@@ -334,7 +361,7 @@ func update_near() -> void:
 	# A fast-travel arrival or authoring capture must have the same occupied
 	# room and physical footprint as a player walking in normally.
 	for key:String in wanted.keys():
-		if live.has(key) or not near_cell(point,wanted[key],24.,4.5,key,false):continue
+		if live.has(key) or staging_jobs.has(key) or not near_cell(point,wanted[key],24.,4.5,key,false):continue
 		var path:=cell_scene(key)
 		var packed:PackedScene
 		if staged.has(key):pass
@@ -364,7 +391,7 @@ func tick(deadline:int=0) -> void:
 		if Time.get_ticks_usec()>=deadline:return
 	while not queue.is_empty() and pending.size()<2 and Time.get_ticks_usec()<deadline:
 		var key:String=queue.pop_back()
-		if live.has(key) or not wanted.has(key) or missing.has(key):continue
+		if live.has(key) or staging_jobs.has(key) or not wanted.has(key) or missing.has(key):continue
 		var path:=cell_scene(key)
 		if staged.has(key):attach(key,null)
 		elif use_worker and Loader.request(path,"PackedScene")==OK:

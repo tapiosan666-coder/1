@@ -12,6 +12,7 @@ const LOCAL_DESIGNS := [
 ]
 var designers: Array[Node] = []
 var game_root:Node3D
+var arrival_peaks:Dictionary={}
 
 func setup(game: Node3D) -> void:
 	name = "V35_Mall_Art"
@@ -42,7 +43,10 @@ func prepare_arrival(point: Vector3, deadline_usec: int) -> bool:
 	for index in range(designers.size()-1,-1,-1):
 		var design:=designers[index]
 		if design.has_method("prepare_arrival"):
+			var started:=Time.get_ticks_usec()
 			if not design.prepare_arrival(point,deadline_usec):ready=false
+			var key:String=design.get_script().resource_path.get_file()
+			arrival_peaks[key]=maxf(float(arrival_peaks.get(key,0.)),(Time.get_ticks_usec()-started)*.001)
 		if Time.get_ticks_usec()>=deadline_usec:return false
 	var facade:=game_root.get_node_or_null("PublicArchitectureV39")
 	if facade!=null and not facade.prepare_arrival(point,deadline_usec):ready=false

@@ -43,7 +43,6 @@ var walk_budget:Node
 var last_cache_sweep:=0
 
 func profile_mark(label:String)->void:
- if not OS.get_cmdline_user_args().has("--startup-profile"):return
  var now:int=Time.get_ticks_usec()
  if profile_last>0:profile_spans.append({"phase":label,"duration_ms":(now-profile_last)/1000.,"engine_elapsed_ms":now/1000.,"static_memory_bytes":Performance.get_monitor(Performance.MEMORY_STATIC)})
  profile_last=now
@@ -51,6 +50,9 @@ var definitions:Array=[]
 var active:Dictionary={}
 var pending: Dictionary = {}
 var staged_paths: Dictionary = {}
+var final_cells:Dictionary={}
+var nav_before_core:=0
+var core_nav_ready:=false
 var failed_paths: Dictionary = {}
 var tile_index: Dictionary = {}
 var active_defs: Dictionary = {}
@@ -157,6 +159,7 @@ func needed_zones(point: Vector3) -> Array:
 
 func scene_path(d: Dictionary) -> String:
  var id := str(d.id)
+ if final_cells.has(id):return final_cells[id]
  if staged_paths.has(id):
   return staged_paths[id]
  var path := str(d.path)
@@ -292,7 +295,7 @@ func facility_read(path:String,blocking:bool)->Resource:
  if file!=null:facility_resources[path]=file
  return file
 
-func facility_scene(path:String,deadline:int,blocking:bool)->Node3D:
+func facility_scene(path:String,host:Node3D,deadline:int,blocking:bool)->Node3D:
  var scene:PackedScene=facility_read(path,blocking) as PackedScene
  if scene==null:return null
  if not facility_builders.has(path):
@@ -300,12 +303,11 @@ func facility_scene(path:String,deadline:int,blocking:bool)->Node3D:
   job.start(scene,{})
   facility_builders[path]=job
  var builder=facility_builders[path]
- while builder.cursor<builder.count and (blocking or Time.get_ticks_usec()<deadline):builder.append_one(self)
+ while builder.cursor<builder.count and (blocking or Time.get_ticks_usec()<deadline):builder.append_one(host)
  if builder.cursor<builder.count:return null
  var room:Node3D=builder.root
  builder.release_state()
  facility_builders.erase(path)
- remove_child(room)
  return room
 
 func ensure_local_systems(point:Vector3,deadline:int=0)->bool:
@@ -315,17 +317,27 @@ func ensure_local_systems(point:Vector3,deadline:int=0)->bool:
  if near_core and not architecture_ready:
   var rules:=facility_read(CORE_RULES,blocking)
   if rules==null:return false
-  var room:=facility_scene(CORE_FACILITY,deadline,blocking)
+  var arch=game.get_node_or_null("V32_Architecture")
+  if arch==null:
+   arch=load("res://architecture_stream_v40.gd").new()
+   arch.name="V32_Architecture"
+   game.add_child(arch)
+   nav_before_core=NavigationServer3D.map_get_iteration_id(game.get_world_3d().navigation_map)
+  var room:=facility_scene(CORE_FACILITY,arch,deadline,blocking)
   if room==null:return false
-  var arch=load("res://architecture_stream_v40.gd").new()
-  game.add_child(arch)
   arch.setup_baked(game,room,rules)
   var nav:RID=game.get_world_3d().navigation_map
-  NavigationServer3D.map_set_use_async_iterations(nav,false)
-  NavigationServer3D.map_force_update(nav)
+  if blocking:NavigationServer3D.map_force_update(nav)
   stats.B_navigation_iteration=NavigationServer3D.map_get_iteration_id(nav)
   architecture_ready=true
   b_core_patch_queue=active.keys()
+ if near_core and architecture_ready and not core_nav_ready:
+  var map:RID=game.get_world_3d().navigation_map
+  if blocking and NavigationServer3D.map_get_iteration_id(map)==nav_before_core:NavigationServer3D.map_force_update(map)
+  var iteration:=NavigationServer3D.map_get_iteration_id(map)
+  if iteration==nav_before_core:return false
+  core_nav_ready=true
+  stats.B_navigation_iteration=iteration
  var arch:Node=game.get_node_or_null("V32_Architecture")
  while not b_core_patch_queue.is_empty() and (blocking or Time.get_ticks_usec()<deadline):
   var id:String=b_core_patch_queue.pop_front()
@@ -340,14 +352,15 @@ func ensure_local_systems(point:Vector3,deadline:int=0)->bool:
  if not exterior_loaded and game.has_node("V31_Sales"):
   for site:Vector3 in exterior_positions:
    if p.distance_squared_to(Vector2(site.x,site.z))>=155.*155.:continue
-   var room:=facility_scene(CANOPIES,deadline,blocking)
+   var exterior=game.get_node_or_null("V32_C_Exterior")
+   if exterior==null:
+    exterior=load("res://exterior_v32.gd").new()
+    exterior.name="V32_C_Exterior"
+    game.add_child(exterior)
+    exterior.game=game
+    exterior.report=game.read_json("res://source/v40_stream/canopies.json")
+   var room:=facility_scene(CANOPIES,exterior,deadline,blocking)
    if room==null:return false
-   var exterior=load("res://exterior_v32.gd").new()
-   exterior.name="V32_C_Exterior"
-   game.add_child(exterior)
-   exterior.game=game
-   exterior.report=game.read_json("res://source/v40_stream/canopies.json")
-   exterior.add_child(room)
    exterior_loaded=true
    break
  return true
@@ -420,11 +433,8 @@ func begin_request(d: Dictionary) -> bool:
   failed_paths[d.id]=error_string(result)
   return false
  pending[d.id] = {"definition":d,"path":path,"started":Time.get_ticks_usec()}
- if ImportQueueV40.dummy:
-  stats.dummy_serial_reads=int(stats.get("dummy_serial_reads",0))+1
- else:
-  stats.threaded_requests += 1
-  stats.max_threaded_requests = maxi(int(stats.get("max_threaded_requests", 0)), pending.size())
+ stats.threaded_requests+=1
+ stats.max_threaded_requests=maxi(int(stats.get("max_threaded_requests",0)),pending.size())
  return true
 
 func drain_requests(_point:Vector3,deadline:int)->void:
@@ -834,6 +844,7 @@ func begin_transfer(shot:Dictionary,label:String,station:int)->bool:
    if point.distance_squared_to(landing)<2.25:
     station=i
     break
+ if is_instance_valid(mall_art_v35):mall_art_v35.arrival_peaks.clear()
  if station>=0:stations.request(station,true)
  else:stations.release_target()
  var all_zones := needed_zones(point)
@@ -848,7 +859,7 @@ func begin_transfer(shot:Dictionary,label:String,station:int)->bool:
   "started": transfer_started, "queue": needed.duplicate(), "needed": needed,
   "player_physics": game.player.is_physics_processing(), "player_input": game.player.input_enabled,
   "elevator_physics": game.elevators.is_physics_processing(), "sales_process": sales.is_processing(),
-  "local_ready": false, "local_ms": 0.0, "zones_ms": 0.0, "sales_prepare_ms": 0.0, "crowd_prepare_ms": 0.0,
+  "phase_peaks_ms": {}, "local_ready": false, "local_ms": 0.0, "zones_ms": 0.0, "sales_prepare_ms": 0.0, "crowd_prepare_ms": 0.0,
   "max_slice_ms": 0.0, "sales_ready": false, "customers_ready": false,
   "paused_source_render": RenderingServer.is_render_loop_enabled() and DisplayServer.get_name() != "headless", "original_3d_state": get_viewport().disable_3d
  }
@@ -885,7 +896,8 @@ func cancel_travel() -> void:
  if signs_stream != null:
   signs_stream.retire_far(game.player.position)
  var sales = game.get_node("V31_Sales")
- sales.update_near()
+ if sales.has_method("commit_arrival"):sales.commit_arrival(game.player.global_position,-game.player.global_basis.z)
+ else:sales.update_near()
  sales.set_process(progress.sales_process)
  game.player.input_enabled = progress.player_input
  game.player.set_physics_process(progress.player_physics)
@@ -922,7 +934,8 @@ func complete_travel() -> void:
  game.shoppers_v18.update_near()
  var crowd_done := Time.get_ticks_usec()
  var sales = game.get_node("V31_Sales")
- sales.update_near()
+ if sales.has_method("commit_arrival"):sales.commit_arrival(point,progress.facing)
+ else:sales.update_near()
  sales.set_process(progress.sales_process)
  var sale_done := Time.get_ticks_usec()
  var art: Node = game.get_node_or_null("V34_Mall_Art")
@@ -940,6 +953,8 @@ func complete_travel() -> void:
   "prepare_ms": (Time.get_ticks_usec() - token) / 1000.0,
   "arrival_archive_io_ms": stations.last_io_ms if progress.station>=0 else null,
   "local_system_ms": progress.local_ms,
+  "peak_main_thread_by_phase_ms":progress.phase_peaks_ms,
+  "peak_public_installation_ms":mall_art_v35.arrival_peaks.duplicate() if is_instance_valid(mall_art_v35) else {},
   "zone_queue_main_thread_ms": progress.zones_ms,
   "sales_prepare_main_thread_ms": progress.sales_prepare_ms,
   "crowd_prepare_main_thread_ms": progress.crowd_prepare_ms,
@@ -961,6 +976,11 @@ func complete_travel() -> void:
  last_scheduled_position=Vector3.INF
  elapsed = 0.25
 
+func report_phase(label:String,started:int)->float:
+ var elapsed_ms:=(Time.get_ticks_usec()-started)*.001
+ travel.phase_peaks_ms[label]=maxf(float(travel.phase_peaks_ms.get(label,0.)),elapsed_ms)
+ return elapsed_ms
+
 func progress_travel() -> void:
  if staged_floor_sync:
   return
@@ -970,13 +990,13 @@ func progress_travel() -> void:
  var phase_start := Time.get_ticks_usec()
  if not travel.local_ready:
   travel.local_ready=ensure_local_systems(point,begin+ARRIVAL_BUDGET_USEC)
-  travel.local_ms += (Time.get_ticks_usec() - phase_start) / 1000.0
+  travel.local_ms += report_phase("navigation_es_and_signs",phase_start)
  else:
   if not process_zone_queue(travel.queue, point, begin + ARRIVAL_BUDGET_USEC):
    cancel_travel()
    game.interaction_notice = "移動先の区画を読み込めませんでした"
    return
-  travel.zones_ms += (Time.get_ticks_usec() - phase_start) / 1000.0
+  travel.zones_ms += report_phase("native_tiles",phase_start)
  travel.max_slice_ms = maxf(travel.max_slice_ms, (Time.get_ticks_usec() - begin) / 1000.0)
  var loaded := 0
  for d: Dictionary in travel.needed:
@@ -990,14 +1010,17 @@ func progress_travel() -> void:
   if not travel.sales_ready:
    phase_start = Time.get_ticks_usec()
    travel.sales_ready = not sales.has_method("prepare_near") or sales.prepare_arrival(point, travel.facing, begin + ARRIVAL_BUDGET_USEC)
-   travel.sales_prepare_ms += (Time.get_ticks_usec() - phase_start) / 1000.0
+   travel.sales_prepare_ms += report_phase("retail",phase_start)
   if travel.sales_ready and not travel.customers_ready:
    phase_start = Time.get_ticks_usec()
    travel.customers_ready = game.shoppers_v18.prepare_near(point, begin + ARRIVAL_BUDGET_USEC)
-   travel.crowd_prepare_ms += (Time.get_ticks_usec() - phase_start) / 1000.0
+   travel.crowd_prepare_ms += report_phase("visitors",phase_start)
   travel.max_slice_ms = maxf(travel.max_slice_ms, (Time.get_ticks_usec() - begin) / 1000.0)
   if travel.sales_ready and travel.customers_ready:
+   var art_start:=Time.get_ticks_usec()
    travel.art_ready=prepare_arrival_art(point,begin+ARRIVAL_BUDGET_USEC)
+   report_phase("public_space",art_start)
+   travel.max_slice_ms=maxf(travel.max_slice_ms,(Time.get_ticks_usec()-begin)*.001)
    if travel.art_ready:complete_travel()
  elif travel.queue.is_empty() and pending.is_empty() and builders.is_empty():
   # Failed requests receive one synchronous retry. A missing file leaves the player at the original floor.
@@ -1170,6 +1193,11 @@ func boot(g)->void:
  g.runtime_catalogs_v36 = g.read_json("res://assets/v36/catalog-index.json")
  var context:Dictionary=g.read_json("res://assets/v30/world/context.json");definitions=g.read_json("res://assets/v30/world/index.json").zones
  build_tile_index()
+ if FileAccess.file_exists("res://assets/v44/resort/shell-index.json"):final_cells=g.read_json("res://assets/v44/resort/shell-index.json")
+ if FileAccess.file_exists("res://assets/v40/stream/world-overrides.json"):
+  var overrides:Dictionary=g.read_json("res://assets/v40/stream/world-overrides.json")
+  for id:String in overrides:
+   if str(overrides[id]).begins_with("res://assets/v44/"):final_cells[id]=overrides[id]
  if FileAccess.file_exists("res://source/v40_stream/cell-weights.json"):cell_weights=g.read_json("res://source/v40_stream/cell-weights.json")
  if not use_export_routes():
   prepare_source_routes(g)

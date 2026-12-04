@@ -59,9 +59,7 @@ func advance(id:String,deadline:int,priority:int=Loader.NORMAL)->void:
  if priority==Loader.FOREGROUND and pending.has(path):Loader.prioritize(path)
  var begin:=Time.get_ticks_usec()
  var pack:PackedScene
- if DisplayServer.get_name()=="headless":
-  pack=load(path) as PackedScene
- elif not pending.has(path):
+ if not pending.has(path):
   if pending.size()>=3:return
   if Loader.request(path,"PackedScene",false,ResourceLoader.CACHE_MODE_REUSE,priority)!=OK:
    failures+=1;bad[path]=true

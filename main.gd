@@ -115,7 +115,12 @@ func _ready()->void:
   performance_v40=preload("res://performance_v40.gd").new()
   add_child(performance_v40)
   performance_v40.setup(self)
-  var runtime=load("res://world_stream_v30.gd").new()
+  var world_script:=load("res://world_stream_v30.gd") as Script
+  if world_script==null or not world_script.can_instantiate():
+   results={"startup_failed":true,"stage":"world_stream_script","error":"ワールド読み込みスクリプトを起動できませんでした。"}
+   push_error(results.error)
+   return
+  var runtime=world_script.new()
   add_child(runtime)
   await runtime.boot(self)
   if player != null and ui != null and not results.get("startup_failed", false):

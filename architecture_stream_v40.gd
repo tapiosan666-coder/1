@@ -11,7 +11,7 @@ func setup_baked(g,room:Node3D,rules:Resource)->void:
  planes=rules.get_meta("planes")
  finish_offset=rules.get_meta("finish_offset")
  floor_mesh=room.get_node("FinishedCentralFloor")
- add_child(room)
+ if room.get_parent()!=self:add_child(room)
 
 func apply_chunk(chunk:Node)->void:
  if chunk.has_meta("v32_core"):return
