@@ -433,8 +433,11 @@ func begin_request(d: Dictionary) -> bool:
   failed_paths[d.id]=error_string(result)
   return false
  pending[d.id] = {"definition":d,"path":path,"started":Time.get_ticks_usec()}
- stats.threaded_requests+=1
- stats.max_threaded_requests=maxi(int(stats.get("max_threaded_requests",0)),pending.size())
+ ImportQueueV40.ensure_limit()
+ if ImportQueueV40.limit>0:
+  stats.threaded_requests+=1
+  stats.max_threaded_requests=maxi(int(stats.get("max_threaded_requests",0)),pending.size())
+ else:stats.serial_cell_requests=int(stats.get("serial_cell_requests",0))+1
  return true
 
 func drain_requests(_point:Vector3,deadline:int)->void:
@@ -801,7 +804,7 @@ func collision_due(point:Vector3)->bool:
  return false
 
 func perf_snapshot()->Dictionary:
- return {"world_estimated_bytes":estimated_world_bytes(),"world_estimate_peak_bytes":pressure_peak_bytes,"world_soft_limit_bytes":high_bytes,"pressure":pressure_active,"pressure_state_changes":pressure_changes,"pressure_skips":pressure_skips,"pending_disposal_input_bytes":disposal_bytes,"shared_walk_budget":walk_budget.snapshot() if walk_budget else {},"cell_resident_estimated_bytes":live_bytes,"resident_cells":active.size(),"warm_resources":warm_cache.size(),"arrival_bundles":stations.loaded.size(),"station_reads":stations.reads.size(),"reused_external_paths":stations.paths_promoted,"warm_estimated_bytes":warm_bytes,"reading":pending.size(),"assembling":builders.size(),"queue":view_queue.size(),"retiring":deallocating.size()+retirement_queue.size(),"queue_high_water":queued_high_water,"last_main_stream_usec":slice_last_usec,"peak_main_stream_usec":slice_peak_usec,"slice_samples":slice_sample_count,"planning_worker":planner_task>=0,"cache_hits":stats.get("cached_reads",0),"threaded_reads":stats.threaded_requests,"canceled_cells":stats.get("canceled_cells",0)}
+ return {"native_io":ImportQueueV40.metrics(),"world_estimated_bytes":estimated_world_bytes(),"world_estimate_peak_bytes":pressure_peak_bytes,"world_soft_limit_bytes":high_bytes,"pressure":pressure_active,"pressure_state_changes":pressure_changes,"pressure_skips":pressure_skips,"pending_disposal_input_bytes":disposal_bytes,"shared_walk_budget":walk_budget.snapshot() if walk_budget else {},"cell_resident_estimated_bytes":live_bytes,"resident_cells":active.size(),"warm_resources":warm_cache.size(),"arrival_bundles":stations.loaded.size(),"station_reads":stations.reads.size(),"reused_external_paths":stations.paths_promoted,"warm_estimated_bytes":warm_bytes,"reading":pending.size(),"assembling":builders.size(),"queue":view_queue.size(),"retiring":deallocating.size()+retirement_queue.size(),"queue_high_water":queued_high_water,"last_main_stream_usec":slice_last_usec,"peak_main_stream_usec":slice_peak_usec,"slice_samples":slice_sample_count,"planning_worker":planner_task>=0,"cache_hits":stats.get("cached_reads",0),"threaded_reads":stats.threaded_requests,"canceled_cells":stats.get("canceled_cells",0)}
 
 func is_traveling() -> bool:
  return not travel.is_empty()

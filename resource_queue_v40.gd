@@ -27,6 +27,9 @@ static var limit:=-1
 static var closing:=false
 static var sequence:=0
 static var issued:=0
+static var serial_reads:=0
+static var peak_serial_usec:=0
+static var peak_serial_path:=""
 static var peak_native:=0
 static var sync_fallback_frame:=-1
 
@@ -38,6 +41,13 @@ static func native_capacity(pool:int,adapter:String)->int:
 
 static func ensure_limit()->void:
 	if limit>=0:return
+	# Godot 4.6.3 dummy material storage may return an uninitialized RID
+	# when a newly read material is instantiated on another thread. The
+	# renderless simulation has no render worker: admit one native read
+	# per frame on its owning thread. Vulkan and OpenGL keep threaded I/O.
+	if dummy:
+		limit=0
+		return
 	var processors:=maxi(1,OS.get_processor_count())
 	var setting:=int(ProjectSettings.get_setting("threading/worker_pool/max_threads",-1))
 	var pool:=mini(processors,setting) if setting>0 else processors
@@ -123,7 +133,14 @@ static func pump()->void:
 		sync_fallback_frame=frame
 		var path:=next_waiting()
 		var item:Ticket=entries[path]
-		finish(path,ResourceLoader.load(path,item.hint,item.cache))
+		var started:=Time.get_ticks_usec()
+		var resource:=ResourceLoader.load(path,item.hint,item.cache)
+		finish(path,resource)
+		serial_reads+=1
+		var elapsed:=Time.get_ticks_usec()-started
+		if elapsed>peak_serial_usec:
+			peak_serial_usec=elapsed
+			peak_serial_path=path
 		return
 	while active.size()<limit and not waiting.is_empty():
 		var path:=next_waiting()
@@ -204,4 +221,4 @@ static func shutdown()->void:
 	failures.clear()
 
 static func metrics()->Dictionary:
-	return {"waiting":waiting.size(),"native":active.size(),"entries":entries.size(),"peak_native":peak_native,"issued":issued,"capacity":limit}
+	return {"waiting":waiting.size(),"native":active.size(),"entries":entries.size(),"peak_native":peak_native,"issued":issued,"serial_native_reads":serial_reads,"peak_serial_read_usec":peak_serial_usec,"peak_serial_path":peak_serial_path,"capacity":limit}

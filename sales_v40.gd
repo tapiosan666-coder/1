@@ -9,6 +9,7 @@ const REQUESTS := 8
 const WALK_BUDGET_US := 1350
 var catalog: Dictionary = {}
 var bay_paths:Dictionary={}
+var fixture_parts:Dictionary={}
 var bay_bounds:Dictionary={}
 var records: Dictionary = {}
 var rooms_by_cell: Dictionary = {}
@@ -39,6 +40,8 @@ func setup(g) -> void:
    dependencies=manifest.get("dependencies",[])
    store_inputs=manifest.get("store_inputs",{})
    native_enabled=not store_inputs.is_empty()
+ if native_enabled and FileAccess.file_exists("res://assets/v44/stream/fixtures/index.json"):
+  fixture_parts=JSON.parse_string(FileAccess.get_file_as_string("res://assets/v44/stream/fixtures/index.json"))
  var bay_catalog:="res://assets/v44/stream/shop-bays/index.json"
  if native_enabled and FileAccess.file_exists(bay_catalog):
   var bays:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(bay_catalog))
@@ -84,11 +87,12 @@ func plan(point: Vector3, facing: Vector3, arrival_only: bool) -> Array[Dictiona
  result.sort_custom(func(a:Dictionary,b:Dictionary)->bool:return a.distance<b.distance)
  return result
 
-func part_path(id: String, index: int) -> String:
- if bay_paths.has(id):return bay_paths[id][index]
- if index==0 and id in ["A1F-021","A1F-046","B1-010"]:
-  return "res://assets/v40/density/retail/legacy/"+id+"-00.scn"
- return DIRECTORY + id + "-%02d.scn"%index
+func part_path(id:String,index:int)->String:
+ var path:=DIRECTORY+id+"-%02d.scn"%index
+ if bay_paths.has(id):path=bay_paths[id][index]
+ elif index==0 and id in ["A1F-021","A1F-046","B1-010"]:
+  path="res://assets/v40/density/retail/legacy/"+id+"-00.scn"
+ return fixture_parts.get(path,path)
 
 func finish_job(store: Dictionary, job: Dictionary) -> void:
  active[store.id]=job.holder
