@@ -1,4 +1,4 @@
-﻿FIND YOURSELF v42.0　Windows 64ビット版
+﻿FIND YOURSELF v43.0　Windows 64ビット版
 
 ZIPを右クリックして「すべて展開」を選び、展開されたフォルダー内の FIND_YOURSELF.exe を起動します。Godotのインストールは不要です。FIND_YOURSELF.pck、process-meter.exe、MallData はEXEと一緒に置いてください。
 
@@ -18,3 +18,5 @@ A館3Fの写真ブース（A3F-012）では正面でTを押すと、表情・背
 設定と進行はこのWindowsユーザーのGodotアプリデータに保存されます。外部素材の条件・出典はlicensesフォルダーを参照してください。
 
 F9で性能表示を切り替えます。起動時・歩行中・館移動時の測定はユーザーフォルダーのperformance/v40にセッション別に保存されます。frames.jsonlに描画間隔・処理時間・読み込み件数、process.csvにWindowsから取得したプロセスメモリ・I/O・CPU累積時間を記録します。
+
+素材・音源のクレジットは同梱の CREDITS-v43.txt に記載しています。
