@@ -2,7 +2,7 @@
 config_version=5
 [application]
 config/name="FIND YOURSELF - v39"
-config/version="41.0"
+config/version="42.0"
 run/main_scene="res://main.tscn"
 run/max_fps=144
 config/features=PackedStringArray("4.6", "Forward Plus")
@@ -35,6 +35,11 @@ settings/stdout/print_fps=false
 3d/merge_rasterizer_cell_scale=0.01
 
 [shader_globals]
+mall_season={
+"type": "float",
+"value": 1.0
+}
+
 quarry_0={
 "type": "sampler2D",
 "value": "res://assets/v37/quarry-0.png"

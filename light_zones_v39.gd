@@ -1,6 +1,7 @@
 extends Node3D
 ## Diffuse light borrowed from the skylight openings, with measured indoor/outdoor eye adaptation.
 var game
+var day:Node
 var environment:Environment
 var eyes:=0.0
 var target_eyes:=0.0
@@ -14,6 +15,7 @@ var lights:Array[OmniLight3D]=[]
 func setup(owner_game)->void:
  name="AtriumDaylight"
  game=owner_game
+ day=game.get_node_or_null("MallDayV42")
  environment=get_world_3d().environment
  if environment==null:return
  portals=game.read_json("res://source/v39field/skylights.json")
@@ -51,9 +53,10 @@ func _physics_process(dt:float)->void:
  eyes=lerpf(eyes,target_eyes,1.-exp(-dt*.95))
  bounce=bounce.lerp(target_bounce,1.-exp(-dt*1.5))
  environment.tonemap_exposure=lerpf(.84,1.01,eyes)
- environment.ambient_light_energy=lerpf(.46,.46,eyes)
+ var dusk:float=day.evening if day!=null else 0.0
+ environment.ambient_light_energy=lerpf(.46,.41,dusk*(1.-eyes))
  environment.ambient_light_sky_contribution=lerpf(.74,.36,eyes)
- environment.ambient_light_color=Color("#d7e8fa").lerp(bounce,eyes)
+ environment.ambient_light_color=Color("#d7e8fa").lerp(Color("#dfd6d2"),dusk*.55).lerp(bounce,eyes)
 
 func select_portals(p:Vector3)->void:
  var options:Array=[]

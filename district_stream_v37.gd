@@ -11,12 +11,17 @@ var greenbelt_ready:=false
 var greenbelt_requested:=false
 var game:Node3D
 var grid:Dictionary={}
+# Ordinary shops and long-distance landmarks have different horizontal search radii.
+var band_limits:Dictionary={}
 # New public spaces and tenant displays share the district request budget, queue,
 # and arrival barrier. Their roots use site coordinates; index their footprint,
 # not the scene root at (0,0,0).
 const FITOUT_CATALOG := "res://assets/v40/density/cells.json"
 var fitout_extents:Dictionary={}
-const GALLERY_CATALOGS := ["res://assets/v41/landmarks/index.json", "res://assets/v41/frontages/index.json", "res://assets/v41/roof-rest/index.json"]
+const GALLERY_CATALOGS := [
+ "res://assets/v41/landmarks/index.json", "res://assets/v41/frontages/index.json", "res://assets/v41/roof-rest/index.json",
+ "res://assets/v42/commons/index.json", "res://assets/v42/retail/index.json", "res://assets/v42/gardens/index.json"
+]
 var gallery_heights:Dictionary={}
 var gallery_vistas:Dictionary={}
 var cell_centres:Dictionary={}
@@ -50,7 +55,7 @@ func setup(scene:Node3D) -> void:
 		register_cell(key,scene.v3(rows[key]))
 	for row:Array in scene.read_json(FITOUT_CATALOG):
 		var path:String=row[0]
-		register_cell(path,Vector3(row[1],row[2],row[3]))
+		register_cell(path,Vector3(row[1],row[2],row[3]),row[4])
 		fitout_extents[path]=float(row[4])
 		largest_extent=maxf(largest_extent,row[4])
 		if row.size()>5:
@@ -60,21 +65,42 @@ func setup(scene:Node3D) -> void:
 	for catalog:String in GALLERY_CATALOGS:
 		for row:Array in scene.read_json(catalog):
 			var path:String=row[0]
-			register_cell(path,Vector3(row[1],row[2],row[3]))
 			var extent:=float(row[4])
 			fitout_extents[path]=extent
 			gallery_heights[path]=float(row[5]) if row.size()>5 else 0.
 			gallery_vistas[path]=float(row[6]) if row.size()>6 else 0.
+			register_cell(path,Vector3(row[1],row[2],row[3]),extent,gallery_heights[path],gallery_vistas[path])
 			largest_sightline=maxf(largest_sightline,extent+float(gallery_vistas[path]))
 			largest_extent=maxf(largest_extent,extent)
 	prepare_entrance_lights()
 	if is_instance_valid(game.player):schedule(game.player.position)
 
-func register_cell(key:String,centre:Vector3) -> void:
+func register_cell(key:String,centre:Vector3,extent:float=TILE*.5,height:float=0.,vista:float=0.) -> void:
 	cell_centres[key]=centre
-	var tile:=Vector2i(floori(centre.x/TILE),floori(centre.z/TILE))
+	var band:=floori((extent+vista)/TILE)
+	var tile:=Vector3i(floori(centre.x/TILE),band,floori(centre.z/TILE))
 	if not grid.has(tile):grid[tile]=[]
-	grid[tile].append([key,centre])
+	grid[tile].append([key,centre,extent,height,vista])
+	var limits:Vector2=band_limits.get(band,Vector2.ZERO)
+	band_limits[band]=Vector2(maxf(limits.x,extent),maxf(limits.y,extent+vista))
+
+func nearby(point:Vector3,radius:float,height:float,vistas:bool) -> Dictionary:
+	var found:Dictionary={}
+	for band:int in band_limits:
+		var limits:Vector2=band_limits[band]
+		var search:=radius+(limits.y if vistas else limits.x)
+		for x in range(floori((point.x-search)/TILE),floori((point.x+search)/TILE)+1):
+			for z in range(floori((point.z-search)/TILE),floori((point.z+search)/TILE)+1):
+				var tile:=Vector3i(x,band,z)
+				if not grid.has(tile):continue
+				for row:Array in grid[tile]:
+					var p:Vector3=row[1]
+					if absf(point.y-p.y)>=height+float(row[3]):continue
+					var reach:=radius+(float(row[4]) if vistas else 0.)
+					var dx:=maxf(0.,absf(point.x-p.x)-float(row[2]))
+					var dz:=maxf(0.,absf(point.z-p.z)-float(row[2]))
+					if dx*dx+dz*dz<reach*reach:found[row[0]]=p
+	return found
 
 func cell_scene(key:String) -> String:
 	if fitout_extents.has(key):return key
@@ -158,17 +184,14 @@ func schedule(point:Vector3) -> void:
 	for key:String in live.keys():
 		if not near_cell(point,cell_centres[key],RETAIN,10.8,key):
 			retiring.append(key)
-	var at:=Vector2i(floori(point.x/TILE),floori(point.z/TILE))
-	var span:=ceili((RADIUS+maxf(largest_extent,largest_sightline))/TILE)
-	for x:int in range(at.x-span,at.x+span+1):
-		for z:int in range(at.y-span,at.y+span+1):
-			for row:Array in grid.get(Vector2i(x,z),[]):
-				var p:Vector3=row[1]
-				if near_cell(point,p,RADIUS,8.2,row[0]):
-					wanted[row[0]]=p
-					if not live.has(row[0]) and not pending.has(row[0]) and not missing.has(row[0]):
-						queue.append(str(row[0]))
-	queue.sort_custom(func(a:String,b:String):return priority(point,wanted[a])<priority(point,wanted[b]))
+	wanted=nearby(point,RADIUS,8.2,true)
+	var priorities:Array=[]
+	for key:String in wanted:
+		if not live.has(key) and not pending.has(key) and not missing.has(key):
+			priorities.append([priority(point,wanted[key]),key])
+	priorities.sort()
+	for i in range(priorities.size()-1,-1,-1):
+		queue.append(priorities[i][1])
 
 func priority(point:Vector3,p:Vector3) -> float:
 	var d:=p-point
@@ -176,14 +199,7 @@ func priority(point:Vector3,p:Vector3) -> float:
 
 func collect_arrival(point:Vector3) -> void:
 	arrival_point=point
-	arrival_cells.clear()
-	var origin:=Vector2i(floori(point.x/TILE),floori(point.z/TILE))
-	var span:=ceili((24.+largest_extent)/TILE)
-	for x in range(origin.x-span,origin.x+span+1):
-		for z in range(origin.y-span,origin.y+span+1):
-			for row:Array in grid.get(Vector2i(x,z),[]):
-				if near_cell(point,row[1],24.,4.5,row[0],false):
-					arrival_cells[row[0]]=true
+	arrival_cells=nearby(point,24.,4.5,false)
 	# During fast travel the old player can stay motionless until the new
 	# landing is ready. Do not let old pending tickets monopolize both slots.
 	if last.is_finite() and last.distance_to(point)>RETAIN:
@@ -307,7 +323,7 @@ func tick(deadline:int=0) -> void:
 		elif wanted.has(key):attach(key,read_scene(path))
 		if Time.get_ticks_usec()>=deadline:return
 	while not queue.is_empty() and pending.size()<2 and Time.get_ticks_usec()<deadline:
-		var key:String=queue.pop_front()
+		var key:String=queue.pop_back()
 		if live.has(key) or not wanted.has(key) or missing.has(key):continue
 		var path:=cell_scene(key)
 		if staged.has(key):attach(key,null)

@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/v42/commons/season.gdshader" id="1_y5wbl"]
+[ext_resource type="Texture2D" path="res://assets/v42/commons/season-editions.res" id="2_ymahn"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_y5wbl")
+shader_parameter/sheet = ExtResource("2_ymahn")

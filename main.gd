@@ -457,6 +457,9 @@ func install_v39() -> void:
  venues = load("res://mall_venues_v39.gd").new()
  add_child(venues)
  venues.setup(self)
+ var day=load("res://mall_day_v42.gd").new()
+ add_child(day)
+ day.setup(self)
  var lighting = load("res://light_zones_v39.gd").new()
  add_child(lighting)
  lighting.setup(self)
@@ -470,6 +473,12 @@ func install_v39() -> void:
  var retail = load("res://retail_v40.gd").new()
  add_child(retail)
  retail.setup(self)
+ var visitors=load("res://visitor_life_v42.gd").new()
+ add_child(visitors)
+ visitors.setup(self)
+ var walks=load("res://mall_walks_v42.gd").new()
+ add_child(walks)
+ walks.setup(self)
 
 func build_environment()->void:
  var world=WorldEnvironment.new();var env=Environment.new();world.environment=env

@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/v42/gardens/phenology.gdshader" id="1_hiaym"]
+[ext_resource type="Texture2D" path="res://assets/v41/landmarks/leaf-spray.res" id="2_gqo8a"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_hiaym")
+shader_parameter/leaf_sheet = true
+shader_parameter/foliage_print = ExtResource("2_gqo8a")

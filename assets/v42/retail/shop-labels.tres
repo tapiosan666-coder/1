@@ -1,0 +1,8 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/v42/retail/stockrooms.res" id="1_2inog"]
+
+[resource]
+albedo_texture = ExtResource("1_2inog")
+roughness = 0.83
+texture_filter = 5

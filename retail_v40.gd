@@ -19,10 +19,21 @@ var next_service_scan:=false
 func setup(scene:Node3D)->void:
  fitted_programs=scene.read_json("res://assets/v40/density/retail/workshops/programs.json")
  super.setup(scene)
+ var refits:Dictionary=scene.read_json("res://assets/v42/retail/existing-islands.json")
  if not cells.is_empty():
   var floors:Dictionary={}
   for stations:Array in cells.values():
    for site:Dictionary in stations:
+    # Small, occupied tenants reuse their existing service and approach position.
+    # Change its fabricated model and matching shell exactly once during registration.
+    var refit:Dictionary=refits.get(str(int(site.index)),{})
+    if not refit.is_empty() and refit.id==site.id and site.kind=="floor":
+     var service_key:="v42-fixture-%d"%int(site.index)
+     fitted_programs[service_key]=refit.mesh
+     shapes[service_key]=refit.shapes
+     site.program=service_key
+     site.base_width=refit.width
+     site.base_depth=refit.depth
     var point:Vector3=site.at
     var key:=tile(point)
     if not floors.has(key):floors[key]=[]

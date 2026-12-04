@@ -7,6 +7,7 @@ const FILTERS = [
  ["店舗", ["店舗"]],
  ["トイレ", ["トイレ"]],
  ["上下階の移動", ["EV", "階段", "エスカレーター"]],
+ ["散策メモ", ["散策メモ"]],
  ["広場・設備", ["広場", "庭園", "催事", "休憩・施設", "休憩所", "ロッカー"]],
  ["駐車場", ["駐車場"]],
 ]
@@ -54,6 +55,10 @@ var location_polygons: Dictionary = {}
 var map_labels: Array[Dictionary] = []
 var journal: RefCounted
 var store_entrances: Dictionary = {}
+var walks:Node
+var rain_garden:Dictionary={}
+var garden_paths:Array[PackedVector2Array]=[]
+var garden_decks:Array[PackedVector2Array]=[]
 
 # The map uses the same low-to-high axis and comb location as the ride controller
 # and mechanical mesh. A landing is an entrance on exactly one of its two floors.
@@ -130,6 +135,7 @@ static func with_escalator_landings(floors: Array, flights: Array) -> Array:
  return result
 
 func setup(floors: Array, body: CharacterBody3D, interface_font: Font, brands: Dictionary = {}, flights: Array = []) -> void:
+ rain_garden=JSON.parse_string(FileAccess.get_file_as_string("res://assets/v42/gardens/plan.json"))
  data = with_escalator_landings(floors, flights)
  location_polygons.clear()
  player = body
@@ -265,6 +271,7 @@ func index_destinations() -> void:
  store_entrances = JSON.parse_string(FileAccess.get_file_as_string("res://source/v36/map-entrances.json"))
  item_index.clear()
  for f: Dictionary in data:
+  if walks!=null:item_index.append_array(walks.map_records(f))
   for item: Dictionary in f.get("items", []):
    if item.kind == "吹抜":
     continue
@@ -306,7 +313,8 @@ func refresh_directory() -> void:
    continue
   var location_suffix := "" if result_floor_only else "  " + floor_title(floor)
   var title := str(record.title)
-  if item.kind != "店舗":
+  if item.kind == "散策メモ" and walks!=null and walks.seen.has(item.id):title="✓  "+title
+  if item.kind not in ["店舗","散策メモ"]:
    title += "  " + str(item.id)
   if item.kind=="店舗" and journal!=null and journal.visits.has(item.id):
    title="✓  "+title
@@ -349,6 +357,10 @@ func update_pin_caption() -> void:
  if label.length() > 32:
   label = label.substr(0, 31) + "…"
  var extra := "" if item.implemented else " / 未公開"
+ if item.kind=="散策メモ":
+  var visited:bool=walks!=null and walks.seen.has(item.id)
+  details_label.text=label+"  "+location_text+"\n"+(str(item.note) if visited else "現地で展示や景色を眺めると、散策メモに記録します。")
+  return
  if journal!=null and journal.visits.has(item.id):extra += " / 訪問済み"
  var pin_type := "店舗入口" if item.kind == "店舗" and store_entrances.has(item.id) else str(item.kind)
  details_label.text = label + "\n" + location_text + "　" + pin_type + extra + "\n" + str(item.id)
@@ -391,9 +403,20 @@ func choose() -> void:
  scale_m = minf(map_rect.size.x / (w + 24.0), map_rect.size.y / (h + 24.0))
  offset = map_rect.get_center() - Vector2((bb[0] + bb[2]) / 2.0, (bb[1] + bb[3]) / 2.0) * scale_m
  bake_selected_floor()
+ if wing=="C" and floor_label=="1F":
+  garden_paths=project_garden_lines(rain_garden.get("paths",[]))
+  garden_decks=project_garden_lines(rain_garden.get("terraces",[]))
  refresh_directory()
  update_pin_caption()
  queue_redraw()
+
+func project_garden_lines(lines:Array)->Array[PackedVector2Array]:
+ var paths:Array[PackedVector2Array]=[]
+ for ring:Array in lines:
+  var line:=PackedVector2Array()
+  for p:Array in ring:line.append((Vector2(p[0],p[1])-PLAN_ORIGIN)*scale_m+offset)
+  paths.append(line)
+ return paths
 
 func point(q: Array) -> Vector2:
  return Vector2(q[0], q[1]) * scale_m + offset
@@ -497,6 +520,11 @@ func _draw() -> void:
   if shape.valid:
    draw_colored_polygon(shape.points, shape.color)
   draw_polyline(shape.outline, Color("#78909a"), 1.0)
+ if wing=="C" and floor_label=="1F":
+  for deck:PackedVector2Array in garden_decks:
+   if deck.size()>=3:draw_colored_polygon(deck,Color("#ac8964"))
+  for way:PackedVector2Array in garden_paths:
+   if way.size()>=2:draw_polyline(way,Color("#ece5c2"),maxf(1.6,2.8*scale_m),true)
  for item: Dictionary in selected.items:
   if item.implemented:
    continue

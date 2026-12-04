@@ -19,6 +19,7 @@ var sequence: int = 0
 var mix: float = 0.0
 var outdoors: bool = false
 var zone_cooldown: float = 0.0
+var zone_position := Vector3.INF
 
 func setup(g: Node3D) -> void:
 	game = g
@@ -33,7 +34,8 @@ func setup(g: Node3D) -> void:
 	for index in CLIP_COUNT:
 		tile_clips.append(load("res://assets/v35/sound/tile_%d.wav" % index))
 		paving_clips.append(load("res://assets/v35/sound/paving_%d.wav" % index))
-	outdoors = is_outdoor(game.player.global_position)
+	zone_position = game.player.global_position
+	outdoors = is_outdoor(zone_position)
 	mix = 1.0 if outdoors else 0.0
 	apply_mix()
 	interior.play()
@@ -83,8 +85,9 @@ func _physics_process(delta: float) -> void:
 	var player = game.player
 	var point: Vector3 = player.global_position
 	zone_cooldown -= delta
-	if zone_cooldown <= 0.0:
+	if zone_cooldown <= 0.0 and point.distance_squared_to(zone_position) > .04:
 		zone_cooldown = 0.33
+		zone_position = point
 		outdoors = is_outdoor(point)
 	mix = move_toward(mix, 1.0 if outdoors else 0.0, delta * 1.2)
 	apply_mix()
