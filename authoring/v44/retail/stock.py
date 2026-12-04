@@ -30,7 +30,7 @@ def tuber(g,x,y,z,length,width,angle,kind,idx):
     for row,nxt in zip(pts,pts[1:]):
         for j in range(9):
             k=(j+1)%9
-            g.face([row[j],row[k],nxt[k],nxt[j]],shade)
+            g.face([row[j],nxt[j],nxt[k],row[k]],shade)
     sx=x-length*.485*cs;sz=z-length*.485*sn
     for j in range(3):
         a=angle+.45*(j-1);dx=-.050*math.cos(a);dz=-.05*math.sin(a)
