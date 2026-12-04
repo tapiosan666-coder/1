@@ -51,12 +51,11 @@ func setup(owner_game) -> void:
   register(item)
  for span: Dictionary in game.read_json(SPAN+"bridges.json"):
   var center:=Vector3(span.center[0],float(span.floor)+2.08,span.center[1])
-  var even_length:=float(span.half[0])>float(span.half[1])
-  if even_length:
+  if str(span.id).begins_with("AB-"):
    for sign_:float in [-1.,1.]:
     register({"id":str(span.id)+str(sign_),"p":center+Vector3(sign_*float(span.half[0])*.51,0,1.79),"r":21.,"clip":span.clip,"space":span.space})
   else:
-   register({"id":span.id,"p":center+Vector3(3.44,0,0),"r":14.,"clip":span.clip,"space":span.space})
+   register({"id":span.id,"p":center+Vector3(2.12 if str(span.id).ends_with("2F") else 3.44,0,0),"r":14.,"clip":span.clip,"space":span.space})
  for service: Dictionary in game.read_json("res://assets/v42/soundscape/tea.json"):
   register({"p":game.v3(service.p),"clip":"springwater","r":6.5,"id":service.id,"phase":service.phase,"chunk":service.chunk})
  for row: Dictionary in game.manifest.escalators:
