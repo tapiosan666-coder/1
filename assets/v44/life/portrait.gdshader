@@ -29,6 +29,12 @@ void vertex() {
     float jaw=smoothstep(1.365,1.406,rest.y)*(1.-smoothstep(1.45,1.505,rest.y));
     rest.x*=1.+.13*person*jaw;
     rest.z+=.005*person*jaw;
+    float hair=(UV2.y==10.)?1.:0.;
+    float free_ends=hair*(1.-smoothstep(1.35,1.52,rest.y));
+    float stride=6.2831853*fract(INSTANCE_CUSTOM.g+mall_time*INSTANCE_CUSTOM.b);
+    float amplitude=clip==1?.011:.003;
+    rest.x+=free_ends*amplitude*sin(stride+rest.y*8.+INSTANCE_CUSTOM.a*7.);
+    rest.z+=free_ends*amplitude*.43*cos(stride*2.+rest.x*7.);
     vec4 p=vec4(rest,1.);
     float sample_at=fract(INSTANCE_CUSTOM.g+mall_time*INSTANCE_CUSTOM.b)*12.;
     int row=int(floor(sample_at));int a=clip*12+row;int b=clip*12+(row+1)%12;

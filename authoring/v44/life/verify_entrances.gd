@@ -8,7 +8,11 @@ func _initialize():run.call_deferred()
 func vec(p:Vector3)->Array:return [p.x,p.y,p.z]
 func run():
 	game=load("res://main.tscn").instantiate();root.add_child(game)
-	while game.results.is_empty():await process_frame
+	var startup_deadline:=Time.get_ticks_msec()+180000
+	while game.results.is_empty():
+		if Time.get_ticks_msec()>startup_deadline:
+			push_error("Production main scene did not reach its ready state");quit(3);return
+		await process_frame
 	game.player.set_physics_process(false);life=game.get_node("VisitorLifeV42")
 	while not life.trips_ready:await process_frame
 	var results:Array=[]

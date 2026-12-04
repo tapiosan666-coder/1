@@ -8,17 +8,20 @@ func vec(p:Vector3)->Array:return [p.x,p.y,p.z]
 func schedule()->void:
 	var table:=Timetable.new()
 	table.load_rows(JSON.parse_string(FileAccess.get_file_as_string("res://assets/v44/life/tours.json")))
-	var positions:=0;var max_speed:=0.;var data:Dictionary={};var behaviors:Dictionary={}
+	var positions:=0;var max_speed:=0.;var departure_edges:=0;var longest_home_rest:=0.;var max_jump:=0.;var data:Dictionary={};var behaviors:Dictionary={}
 	var codes:Dictionary={}
 	for idx in table.routes.size():
 		var row:Dictionary=table.prepared(idx)
 		if not row.has("excursion"):continue
 		var x:Dictionary=row.excursion;var cp:Array=row.crossing;var c:String=row.connector
-		var seen:=false;var chosen:=-1
-		for shift in range(0,60):
-			if absi(hash(Vector2i(row.seed,shift)))%100<58:chosen=shift;break
+		for edge:int in row.codes.size():
+			var when:float=row.departures[edge]-row.phase_offset
+			var before:Array=table.pose(row,when-.001);var after:Array=table.pose(row,when+.001)
+			max_jump=maxf(max_jump,before[0].distance_to(after[0]));departure_edges+=1
+			longest_home_rest=maxf(longest_home_rest,float(row.home_rests[edge]))
+		var seen:=false;var chosen:int=row.codes.find(1)
 		if chosen<0:errors.append("never chose "+c);continue
-		var start:float=row.period*chosen-row.phase_offset;var step:=.20
+		var start:float=row.departures[chosen]-row.phase_offset;var step:=.20
 		var cross:=[x.track[int(cp[0])],x.track[int(cp[1])]]
 		var center:Vector3=table.point(x,(cross[0]+cross[1])*.5)
 		var near_center:=INF;var prev:=Vector3.INF
@@ -34,7 +37,8 @@ func schedule()->void:
 		max_speed=maxf(max_speed,peak)
 		data[c]=int(data.get(c,0))+1;behaviors[row.mode]=int(behaviors.get(row.mode,0))+1
 		if not codes.has(c):codes[c]={"traveler":row.id,"origin_and_dest":x.stops,"midpoint":vec(center),"minimum_sample_distance_to_midpoint_m":near_center}
-	result["schedule"]={"total_existing_visitor_trips":table.routes.size(),"scheduled_transfer_visitors":behaviors,"links_in_timetable":data,"examples":codes,"poses_sampled":positions,"largest_step_speed_m_s":max_speed}
+	if max_jump>.005:errors.append("outing boundary discontinuity")
+	result["schedule"]={"departures_checked":departure_edges,"max_jump_at_outing_change_m":max_jump,"longest_home_rest_s":longest_home_rest,"total_existing_visitor_trips":table.routes.size(),"scheduled_transfer_visitors":behaviors,"links_in_timetable":data,"examples":codes,"poses_sampled":positions,"largest_step_speed_m_s":max_speed}
 func passing_check(game,life)->void:
 	var base:=Vector3(456.,0.,-2.1);var axis:=Vector3.BACK
 	game.player.position=base+Vector3(2.4,.06,0);game.player.reset_physics_interpolation()
@@ -63,7 +67,11 @@ func passing_check(game,life)->void:
 func run()->void:
 	schedule()
 	var game=load("res://main.tscn").instantiate();root.add_child(game)
-	while game.results.is_empty():await process_frame
+	var startup_deadline:=Time.get_ticks_msec()+180000
+	while game.results.is_empty():
+		if Time.get_ticks_msec()>startup_deadline:
+			push_error("Production main scene did not reach its ready state");quit(3);return
+		await process_frame
 	var life=game.get_node("VisitorLifeV42")
 	game.player.set_physics_process(false)
 	while not life.trips_ready:await process_frame

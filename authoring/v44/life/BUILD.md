@@ -19,3 +19,14 @@ godot --headless --fixed-fps 60 --script res://authoring/v43/life/check_runtime.
 ```
 
 同じ来館者は自宅側の店舗を起点に外出ごとに行先を選びます。描画範囲外の中間階や橋上の移動も時刻とIDから復元します。近くの来館者間でのすれ違いは実際の床・衝突に合わせ、カメラの近傍だけで計算します。階段は接続先の店舗または案内設備まで経路が成立した場合のみ使用します。昇降機の乗客運用は含みません。F12の既存切替と5,000人の探索対象は元のシステムを使います。
+
+C館屋上の実際の注文と接客、二重自動ドア、既存店と来館者の衝突回帰、出荷メッシュのLOD・リグを再検査できます。
+
+```sh
+godot --headless --fixed-fps 60 --script res://authoring/v44/life/verify_counter.gd -- "$stage/cafe.json"
+godot --headless --fixed-fps 60 --script res://authoring/v44/life/verify_entrances.gd -- "$stage/entrances.json"
+godot --headless --script res://authoring/v44/life/verify_construction.gd -- "$stage/construction.json"
+godot --headless --script res://authoring/v44/life/verify_cast.gd -- "$stage/cast.json"
+```
+
+接客ペアは同じ売場の注文客と店員が実位置に到着し、互いの視線が通るときに成立します。C館屋上 C_RF_209 には店員、注文客、着席客2人の持ち場があります。通常の営業時間内で観察できます。床・扉の自動検査はプレイヤーによる試遊と別に記録しています。

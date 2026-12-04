@@ -22,6 +22,8 @@ const TOUR_PATH:="res://assets/v44/life/tours.json"
 var trips:=TourData.new()
 var passing:=preload("res://assets/v44/life/passing.gd").new()
 var last_passing:=-3.
+var last_counter_check:=-3.
+var exchanges:=0
 var trips_pending:=false
 var trips_ready:=false
 var game
@@ -106,6 +108,9 @@ func sector(key:Vector2i)->Array:
    "travel":travel,"length":distance,"walk_yaw":atan2(a.x-b.x,a.z-b.z),
    "duration":DURATION[activity]+float(seed_value%73)*.1,"scale":scale_value,
    "model_yaw":0. if street else PI,"cell":Vector2i(floori(b.x/CELL),floori(b.z/CELL))}
+  if activity in ["serve","order"]:
+   var code:String=d.id
+   d["station"]=code.get_slice("/",0).get_slice("-"+activity+"-",0)
   d["bounds"]=AABB(a-Vector3(.85,.05,.85),Vector3(1.7,2.25,1.7)).expand(b+Vector3(.85,2.2,.85)).expand(b-Vector3(.85,.05,.85))
   cache.append(d)
  raw_sectors.erase(tag)
@@ -297,6 +302,19 @@ func render_visitors(eye:Vector3,dt:float)->void:
    var dial:=Vector2(19.153-pos.x,-.423-pos.z)
    if dial.length_squared()<260.:
     angle=lerp_angle(angle,atan2(-dial.x,-dial.y),clock_glance*.76)
+  if d.has("station"):
+   # Enter the exchange only after both actors finish approaching the till.
+   # A long counter, another floor or a wall prevents a paired interaction.
+   var present:bool=clip in [9,11] and d.get("exchange_open",false)
+   var engage:=move_toward(float(d.get("engagement",0.)),1. if present else 0.,advance*1.8)
+   d["engagement"]=engage
+   if engage>.001 and clip in [9,11]:
+    angle=lerp_angle(angle,float(d.get("partner_yaw",angle)),engage)
+    var cycle:=fposmod(clock*.23+float(int(d.station.hash())%901)*.013+(0. if clip==11 else .54),1.)
+    # Slightly over half a cycle separates the customer's gesture and the
+    # cashier's response. Interpolate around the phase wrap during greeting.
+    phase=fposmod(phase+wrapf(cycle-phase,-.5,.5)*engage,1.)
+    rate=lerpf(rate,.23,engage)
   d["last_clip"]=clip
   d["facing"]=Vector3(-sin(angle),0.,-cos(angle))
   d["base_pos"]=pos
@@ -318,11 +336,34 @@ func render_visitors(eye:Vector3,dt:float)->void:
   if record_performance_poses:inspected_poses[id]=[pos,clip,phase]
   mm.set_instance_transform(slot,xf)
   mm.set_instance_custom_data(slot,Color(clip,fposmod(phase-clock*rate,1.),rate,float(seed_value%997)/997.))
+func counter_exchanges(eye:Vector3,space:PhysicsDirectSpaceState3D,ignore:Array[RID])->void:
+ var orders:Dictionary={}
+ for actor:Dictionary in drawable:
+  if not actor.has("station"):continue
+  actor["exchange_open"]=false
+  if actor.role=="order" and actor.get("last_clip",0)==11 and actor.ground_pos.distance_squared_to(eye)<26.*26.:
+   orders[actor.station]=actor
+ for clerk:Dictionary in drawable:
+  if clerk.role!="serve" or clerk.get("last_clip",0)!=9 or not orders.has(clerk.station):continue
+  var guest:Dictionary=orders[clerk.station]
+  var direction:Vector3=guest.ground_pos-clerk.ground_pos
+  var dist:=direction.length_squared()
+  if absf(direction.y)>.35 or dist<.70*.70 or dist>5.1*5.1:continue
+  var from:Vector3=clerk.ground_pos+Vector3.UP*1.49
+  var ray:=PhysicsRayQueryParameters3D.create(from,from+direction,1,ignore)
+  if not space.intersect_ray(ray).is_empty():continue
+  var toward:=atan2(-direction.x,-direction.z)
+  clerk["partner_yaw"]=toward;guest["partner_yaw"]=toward+PI
+  clerk["exchange_open"]=true;guest["exchange_open"]=true;exchanges+=1
 func _physics_process(_dt:float)->void:
  if not enabled or not is_instance_valid(game) or not is_instance_valid(game.player) or clock-last_passing<.125:return
  last_passing=clock
  var ignore:Array[RID]=[game.player.get_rid()]
- passing.update(drawable,game.player.global_position,get_world_3d().direct_space_state,ignore)
+ var eye:Vector3=game.player.global_position
+ var space:=get_world_3d().direct_space_state
+ passing.update(drawable,eye,space,ignore)
+ if clock-last_counter_check>.34:
+  last_counter_check=clock;counter_exchanges(eye,space,ignore)
 func sensed_at(door:Node3D,trigger_radius:float)->bool:
  if not enabled or not is_instance_valid(game) or not is_instance_valid(game.player):return false
  if door.global_position.distance_squared_to(game.player.global_position)>85.*85.:return false
@@ -366,6 +407,6 @@ func snapshot()->Dictionary:
  return {"registered":registered,"enabled":enabled,"visible":drawn,"near":near_count,"mid":mid_count,"far":far_count,
   "local_registered":registered-trips.routes.size(),"trip_registered":trips.routes.size(),
   "trip_drawn":drawable.filter(func(r):return r.role=="shopping_trip").size(),"detailed_simulated":drawable.size(),
-  "passing_pairs_sampled":passing.observed_pairs,"sidestep_decisions":passing.sidesteps,"yield_decisions":passing.yielded,
+  "active_counter_exchanges_sampled":exchanges,"passing_pairs_sampled":passing.observed_pairs,"sidestep_decisions":passing.sidesteps,"yield_decisions":passing.yielded,
   "adjacent":adjacent_count,"batches":batches,"animated":drawn,"costumes_resident":meshes.size(),
   "lod_radius_m":RANGE,"max_manager_usec":peak_usec,"sample_ids":view_ids.slice(0,8)}
