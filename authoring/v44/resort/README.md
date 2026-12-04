@@ -13,6 +13,7 @@ python authoring/v44/resort/bays.py
 python authoring/v44/resort/returns.py
 python authoring/v44/resort/quarter.py /tmp/fy44-resort-build
 godot --script authoring/v44/resort/warp.gd -- /tmp/fy44-resort-build
+godot --script authoring/v44/resort/bake_return_seam.gd
 godot --script authoring/v44/resort/bake.gd -- /tmp/fy44-resort-build
 python authoring/v44/resort/map_changes.py /tmp/fy44-resort-build
 godot --headless --script authoring/v40/performance/bake_atlas.gd
