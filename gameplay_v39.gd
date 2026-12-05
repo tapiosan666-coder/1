@@ -324,6 +324,10 @@ func update_appearance()->void:
  var skin_index:=clampi(int(appearance.get("skin",0)),0,2)
  var hair_index:=clampi(int(appearance.get("hair",0)),0,2)
  var width_index:=clampi(int(appearance.get("width",1)),0,2)
+ if crowd.cast_target_material:
+  crowd.cast_target_material.set_shader_parameter("skin_tone",[Color.WHITE,Color("cea382"),Color("ffddd2")][skin_index])
+  crowd.cast_target_material.set_shader_parameter("hair_tone",[Color("ada7a5"),Color("cdaf9a"),Color("ffe3bc")][hair_index])
+  crowd.cast_target_material.set_shader_parameter("face_width",[.93,1.,1.08][width_index])
  for mat:ShaderMaterial in [crowd.material,crowd.distance_material,crowd.distant_material]:
   mat.set_shader_parameter("skin_tone",[Color("c9a48e"),Color("ad8063"),Color("e1bdac")][skin_index])
   mat.set_shader_parameter("hair_tone",[Color("3b302f"),Color("543b32"),Color("795746")][hair_index])

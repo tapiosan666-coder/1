@@ -15,6 +15,8 @@ static func tinted(source:Material,color:Color) -> Material:
   costume_materials[key]=weakref(cached)
  return cached
 
+const Cast = preload("res://assets/characters/performer.gd")
+var cast_visual:Cast
 var female:Node3D
 var studio_visual:Node3D
 var studio_cut:String=""
@@ -24,6 +26,9 @@ var studio_face:MeshInstance3D
 var activity:String="waiting"
 var activity_time:float=0.
 var speed_current:float=0.
+var pass_check_at:=0.
+var pass_request:=0.
+var pass_amount:=0.
 var gait_phase:float=0.
 var last_travel_direction:=Vector3.ZERO
 var motion_weight:float=0.
@@ -74,6 +79,26 @@ func install_detail()->void:
 func advance_detail(deadline:int)->bool:
  if rig!=null:return true
  if Time.get_ticks_usec()>=deadline:return false
+ if not Cast.use_original():
+  if mounting_stage==0:
+   var cut:=Cast.wardrobe(str(record.id),bool(record.get("female_reference",false)))
+   var performer:=Cast.new()
+   performer.fit(load(Cast.scene_path(cut)),cut,str(record.id).hash())
+   if not record.get("female_reference",false) and int(record.style)%2==1:performer.carry("satchel")
+   performer.seat_height=float(record.get("seat_height",.47))
+   performer.seat_back=.42 if record.get("seat_cycle",false) else 0.
+   mounting=performer
+   mounting_stage=1
+   return false
+  cast_visual=mounting
+  visual=cast_visual
+  add_child(visual)
+  rig=cast_visual.rig
+  record.stride_m=cast_visual.cycle_metres
+  if proxy_pivot:proxy_pivot.hide()
+  mounting=null;mounting_stage=0
+  pose(clock,speed_current>.08)
+  return true
  if mounting_stage==0:
   if record.get("female_reference",false):
    mounting=load("res://female_visual_v20.gd").new()
@@ -153,7 +178,7 @@ func discard_detail()->void:
  abandon_mount()
  if proxy_pivot==null or rig==null:return
  var previous:=visual
- rig=null;female=null;studio_visual=null;gestures=null;studio_face=null;street_eyes.clear()
+ rig=null;cast_visual=null;female=null;studio_visual=null;gestures=null;studio_face=null;street_eyes.clear()
  visual=proxy_pivot;proxy_pivot.show();previous.hide()
  if game!=null and game.shoppers_v18!=null and game.shoppers_v18.has_method("performance_snapshot"):
   game.shoppers_v18.retired_actors.append(previous)
@@ -161,6 +186,7 @@ func discard_detail()->void:
  pose(clock,speed_current>.08)
 static func source_paths(record:Dictionary)->PackedStringArray:
  var id:=str(record.id)
+ if not Cast.use_original():return PackedStringArray([Cast.scene_path(Cast.wardrobe(id,bool(record.get("female_reference",false))))])
  if bool(record.get("female_reference",false)):return PackedStringArray(["res://assets/v41/people/shoppers/Atelier.glb","res://assets/v40/people/reference-walk.res","res://assets/v40/people/reference-pivot.res","res://assets/v41/people/shoppers/atelier-character.res"])
  var cut:=Wardrobe.studio_cut(id)
  if not cut.is_empty():return PackedStringArray(["res://assets/v39/people/shopper-"+cut+".glb","res://assets/v40/people/studio-walk.res","res://assets/v40/people/studio-pivot.res","res://assets/v40/people/finish-"+cut+".res"])
@@ -232,7 +258,7 @@ func _physics_process(dt:float)->void:
   if delta.length()<(.18 if record.role=="walking"else .065):
    if record.role=="walking":point_index=(point_index+1)%path.size();wait_time=.55+float(int(record.style)%3)*.25
   else:
-   direction=delta.normalized();desired_speed=minf(float(record.speed),sqrt(2.*.9*maxf(0.,delta.length()-.025)))
+   direction=steer_past(delta.normalized(),dt) if not Cast.use_original() and not record.get("uses_stairs",false) else delta.normalized();desired_speed=minf(float(record.speed),sqrt(2.*.9*maxf(0.,delta.length()-.025)))
    var heading:float=atan2(-direction.x,-direction.z)
    rotation.y=rotate_toward(rotation.y,heading,dt*1.9)
    var error:=wrapf(heading-rotation.y,-PI,PI)
@@ -256,13 +282,26 @@ func _physics_process(dt:float)->void:
  velocity.x=last_travel_direction.x*travel_m/dt
  velocity.z=last_travel_direction.z*travel_m/dt
  velocity.y=0. if is_on_floor() else maxf(velocity.y-dt*20.,-20.)
+ var previous_angle:=floor_max_angle
+ if record.get("uses_stairs",false) and is_on_floor() and travel_m>.00001:
+  var flat:=Vector3(velocity.x,0.,velocity.z)*dt
+  if test_move(global_transform,flat):
+   var probe:=global_position+flat.normalized()*.32+flat
+   var query:=PhysicsRayQueryParameters3D.create(probe+Vector3.UP*.26,probe+Vector3.UP*.003,1,[get_rid()])
+   var hit:=get_world_3d().direct_space_state.intersect_ray(query)
+   if not hit.is_empty() and Vector3(hit.normal).y>.84:
+    var rise:=float(hit.position.y)-global_position.y
+    var lift:=Vector3.UP*(rise+safe_margin)
+    if rise>.002 and not test_move(global_transform,lift) and not test_move(global_transform.translated(lift),flat):
+     floor_max_angle=deg_to_rad(75.)
  move_and_slide()
+ floor_max_angle=previous_angle
  var delta_actual:=position-last_position
  var moved:=Vector2(delta_actual.x,delta_actual.z).length()
  distance_walked+=moved
  minimum_y=minf(minimum_y,position.y)
  maximum_y=maxf(maximum_y,position.y)
- var cycle_m:=Gait.CYCLE_METRES
+ var cycle_m:=cast_visual.cycle_metres if cast_visual!=null else Gait.CYCLE_METRES
  if female!=null and female.reference_variant=="v19":cycle_m=.62
  gait_phase=fposmod(gait_phase+moved/(cycle_m*visual.scale.y),1.)
  motion_weight=move_toward(motion_weight,smoothstep(.018,.36,moved/dt),dt*5.)
@@ -286,6 +325,26 @@ func person_blocks_path(other_position: Vector3, direction: Vector3, radius: flo
   return false
  var planar := Vector2(relative.x, relative.z)
  return planar.length_squared() < radius * radius and planar.dot(Vector2(direction.x, direction.z)) > .15
+
+func steer_past(forward:Vector3,dt:float)->Vector3:
+ # Each walker keeps right when two opposing paths overlap. Test the side lane
+ # against architecture first, leaving narrow aisles to the normal yielding rule.
+ if clock>=pass_check_at:
+  pass_check_at=clock+.14
+  pass_request=0.
+  var right:=forward.cross(Vector3.UP)
+  for peer in get_tree().get_nodes_in_group("mall_shopper"):
+   if peer==self or not is_instance_valid(peer) or not peer.enabled or not peer.is_visible_in_tree():continue
+   var delta:Vector3=peer.global_position-global_position
+   var along:=delta.dot(forward)
+   if absf(delta.y)>.85 or along<.10 or along>2.6 or absf(delta.dot(right))>.84:continue
+   if forward.dot(-peer.global_basis.z)>.1:continue
+   var side:float=-1. if delta.dot(right)>.16 else 1.
+   if not test_move(global_transform.translated(Vector3.UP*.035),right*.49*side):
+    pass_request=side*clampf((2.7-along)*.78,.20,.85)
+    break
+ pass_amount=move_toward(pass_amount,pass_request,dt*2.5)
+ return (forward+forward.cross(Vector3.UP)*pass_amount).normalized()
 
 func nearby_people_speed_factor(direction: Vector3) -> float:
  if game == null:
@@ -338,6 +397,12 @@ func pose(t:float,moving:bool)->void:
  if clip_name=="Walk" and not moving:clip_name="Idle"
  if pivoting and clip_name in ["Walk","Idle"]:clip_name="Pivot"
  var clip_phase:=pivot_phase if clip_name=="Pivot" else gait_phase
+ if cast_visual!=null:
+  if activity=="conversation":clip_name="Talk"
+  set_capsule_pose(lerpf(1.65,1.32,weight),cast_visual.seat_back*weight)
+  cast_visual.sample(clip_name,activity_time,clip_phase,maxf(pending_pose_dt,1./60.),weight)
+  if record.get("uses_stairs",false) and is_inside_tree() and Engine.is_in_physics_frame():cast_visual.follow_steps(self,global_position.y)
+  return
  if rig==null and proxy!=null:
   if bool(record.get("female_reference",false)) or not studio_cut.is_empty():set_capsule_pose(lerpf(1.65,1.32,weight),.42*weight)
   elif bool(record.get("seat_cycle",false)):proxy_pivot.position.z=.42*weight

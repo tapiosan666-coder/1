@@ -1,5 +1,8 @@
 extends Node3D
 ## Stable IDs have independent origins and short, swept travel lanes. Only the nearby render buffers are submitted.
+const NearCast=preload("res://assets/characters/near_cast.gd")
+var close_cast:=NearCast.new()
+var cast_time:=0.
 const TILE := 18.
 const VISIBLE_RADIUS := 62.
 const Rules=preload("res://gameplay_v39_rules.gd")
@@ -11,6 +14,7 @@ var homes:=PackedVector3Array()
 var tracks:=PackedVector3Array()
 var grid:Dictionary={}
 var material:ShaderMaterial
+var cast_target_material:ShaderMaterial
 var batches:Array[MultiMesh]=[]
 var near_ids:Array[int]=[]
 var render_elapsed:=0.
@@ -58,6 +62,7 @@ func _prepare_lane(id:int,row:Array,home:Vector3,path:Vector3,key:Vector3i)->voi
  floor_min=mini(floor_min,key.y);floor_max=maxi(floor_max,key.y)
 
 func setup(controller,layout:Dictionary)->void:
+ add_child(close_cast)
  mode=controller;rows=layout.records;areas=layout.areas
  for i in rows.size():
   var s:Array=rows[i];var home:=Vector3(s[0],s[1],s[2]);homes.append(home)
@@ -84,12 +89,26 @@ func setup(controller,layout:Dictionary)->void:
   m.set_shader_parameter("walk_cycle_metres",preload("res://shopper_gait_v40.gd").CYCLE_METRES)
  distant_material=distance_material.duplicate()
  distant_material.set_shader_parameter("distant_pose_steps",true)
- near_mesh=load("res://assets/v41/motion/commuter.res");far_mesh=load("res://assets/v41/motion/mid.res")
- var library:Array[Mesh]=[near_mesh,far_mesh,preload("res://assets/gameplay/satchel.res"),preload("res://assets/gameplay/carrier.res"),load("res://assets/v41/motion/far.res")]
+ var library:Array[Mesh]=[null,null,preload("res://assets/gameplay/satchel.res"),preload("res://assets/gameplay/carrier.res"),null]
+ if NearCast.Cast.use_original():
+  near_mesh=load("res://assets/v41/motion/commuter.res");far_mesh=load("res://assets/v41/motion/mid.res")
+  library[0]=near_mesh;library[1]=far_mesh;library[4]=load("res://assets/v41/motion/far.res")
+ if not NearCast.Cast.use_original():
+  near_mesh=load("res://assets/characters/linen-mid.res")
+  far_mesh=load("res://assets/characters/linen-far.res")
+  library[0]=near_mesh;library[1]=far_mesh;library[4]=far_mesh
+  cast_target_material=ShaderMaterial.new()
+  cast_target_material.shader=preload("res://assets/characters/targets.gdshader")
+  cast_target_material.set_shader_parameter("pose_palette",near_mesh.surface_get_material(0).get_shader_parameter("pose_palette"))
+  cast_target_material.set_shader_parameter("walk_cycle_metres",NearCast.Cast.STRIDE.linen)
+  var tones:=PackedColorArray()
+  for hex:String in ["ffffff","e6cab8","a5c7c2","b8b4dc","e5c599","a0bac8","e2dbbd","d5a9b2","9fb6d5","d7c29b","bed3ae","ccb3d5"]:tones.append(Color(hex).srgb_to_linear())
+  cast_target_material.set_shader_parameter("outfits",tones)
  for i in library.size():
   var mm:=MultiMesh.new();mm.transform_format=MultiMesh.TRANSFORM_3D;mm.use_custom_data=true;mm.mesh=library[i]
   mm.instance_count=48;mm.visible_instance_count=0
   var group:=MultiMeshInstance3D.new();group.multimesh=mm;group.material_override=distant_material if i==4 else (distance_material if i==1 else material)
+  if cast_target_material and i in [0,1,4]:group.material_override=cast_target_material
   group.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if i==1 or i==4 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
   group.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
   add_child(group)
@@ -159,6 +178,7 @@ func on_resolved(id:int)->void:
  piece.material_override=ink;piece.position=position_of(id)+Vector3.UP*.012;add_child(piece);apertures[id]=piece
 func reset()->void:
  for p in apertures.values():p.queue_free()
+ close_cast.clear_cast()
  apertures.clear();clock=0.;falls.clear();attracted.clear();last_center=Vector3.INF;near_ids.clear()
  previous=[[],[],[],[],[]];submitted_override.clear();visible_ids.clear();last_direction=Vector3.ZERO;visibility_dirty=true
  for mm in batches:mm.visible_instance_count=0
@@ -182,6 +202,7 @@ func _process(dt:float)->void:
     if apertures.has(id):apertures[id].queue_free();apertures.erase(id)
  if clock!=shader_clock:
   shader_clock=clock
+  if cast_target_material:cast_target_material.set_shader_parameter("motion_clock",clock)
   material.set_shader_parameter("motion_clock",clock)
   distance_material.set_shader_parameter("motion_clock",clock)
   distant_material.set_shader_parameter("motion_clock",clock)
@@ -199,6 +220,17 @@ func _process(dt:float)->void:
   render_near(p);visibility_dirty=false
  elif not visible_ids.is_empty() and render_elapsed>=.025:
   render_elapsed=0.;update_overrides()
+ var elapsed:=maxf(0.,clock-cast_time)
+ for id:int in close_cast.live:
+  var actor=close_cast.live[id]
+  var feet:=position_of(id)
+  var heading:=float(rows[id][5]) if stationary[id] else walk_heading(id)
+  if attracted.has(id):
+   var delta:=fraction_at(id,clock)-fraction_at(id,clock-.04)
+   heading=float(attracted[id][3]) if absf(delta)<.0001 else atan2(-tracks[id].x,-tracks[id].z)+(PI if delta<0. else 0.)
+  actor.match_identity(mode.appearance,id)
+  actor.perform_at(feet,heading,"Walk" if not stationary[id] else "Idle",clock,elapsed)
+ cast_time=clock
  was_overridden=overrides
 
 func refresh_visibility(p:Vector3,camera:Camera3D)->void:
@@ -220,6 +252,7 @@ func refresh_visibility(p:Vector3,camera:Camera3D)->void:
     if visible:near_ids.append_array(grid[key])
 
 func render_near(p:Vector3)->void:
+ close_cast.begin()
  var buckets:Array=[[],[],[],[],[]]
  var camera:Camera3D=mode.game.player.camera
  var planes:Array[Plane]=camera.get_frustum() if camera else []
@@ -233,11 +266,17 @@ func render_near(p:Vector3)->void:
    if plane.distance_to(pos+Vector3.UP)>edge_margin:
     outside=true;break
   if outside:continue
+  if not falls.has(id) and absf(p.y-pos.y)<2.4:
+   var actor=close_cast.borrow(id,"linen",d)
+   if actor!=null:
+    actor.scale=Vector3.ONE*(.955+.007*(id%13))
+    continue
   var group:=0 if d<225. else (1 if d<1444. else 4)
   buckets[group].append(id)
   if d<961.:
    if id%6==1:buckets[2].append(id)
    elif id%6==3:buckets[3].append(id)
+ close_cast.finish()
  visible_ids.clear()
  for group in buckets.size():
   var ids:Array=buckets[group]

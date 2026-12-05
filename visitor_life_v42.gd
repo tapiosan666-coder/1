@@ -2,6 +2,8 @@ extends Node3D
 ## Ambient occupants are tied to surveyed counters, shelves, seats and companions.
 ## They have no scan IDs, save records or collision bodies. Offscreen residents
 ## are a deterministic timetable. Shopping trips visit real shops and plazas.
+const NearCast=preload("res://assets/characters/near_cast.gd")
+var close_cast:=NearCast.new()
 const ROOT:="res://assets/v42/life/"
 const Stream:=preload("res://resource_queue_v40.gd")
 const RANGE:=68.0
@@ -165,16 +167,20 @@ func refresh(eye:Vector3,fair:bool,forward:Vector3)->void:
   var quality:="near" if close else "far" if eye.distance_squared_to(row.b)>far_limit*far_limit else "mid"
   row["quality"]=quality
   var model:String=str(row.model)+("" if close else "-"+quality)
+  if not NearCast.Cast.use_original():model=NearCast.Cast.wardrobe(str(row.id))+("-far" if quality=="far" else "-mid")
   row["batch"]=model
   if not pending.has(model) and not meshes.has(model):
-   if Stream.request(trips.mesh_path(model),"ArrayMesh",false,ResourceLoader.CACHE_MODE_REUSE,Stream.NORMAL)==OK:pending[model]=true
+   if Stream.request(batch_path(model),"ArrayMesh",false,ResourceLoader.CACHE_MODE_REUSE,Stream.NORMAL)==OK:pending[model]=true
  # A teleport must not draw a stale group at the previous destination.
  for key in instances:
   instances[key].multimesh.visible_instance_count=0
  layout_dirty=true;last_anchor=eye;last_forward=forward;last_scan=clock;last_fair=fair;last_mid=-1.;last_far=-1.
+func batch_path(model:String)->String:
+ if NearCast.Cast.use_original():return trips.mesh_path(model)
+ return "res://assets/characters/"+model+".res"
 func load_completed()->void:
  for model:String in pending.keys():
-  var path:=trips.mesh_path(model)
+  var path:=batch_path(model)
   var state:=Stream.status(path)
   if state==ResourceLoader.THREAD_LOAD_IN_PROGRESS:continue
   pending.erase(model)
@@ -224,7 +230,11 @@ func update_layout(eye:Vector3)->void:
   if counts.has(key):m.custom_aabb=bounds[key]
   m.visible_instance_count=counts.get(key,0)
  layout_dirty=false
+func _ready()->void:
+ add_child(close_cast)
+
 func render_visitors(eye:Vector3,dt:float)->void:
+ close_cast.begin()
  if layout_dirty:update_layout(eye)
  var middle_tick:=clock-last_mid>=.10 or last_mid<0.
  var far_tick:=last_far<0. or clock-last_far>=.20
@@ -241,8 +251,8 @@ func render_visitors(eye:Vector3,dt:float)->void:
   var id:String=d.id;var slot:int=d.slot;var mm:MultiMesh=d.mm
   # Batched bones animate every rendered frame; distant transforms only
   # update ten times a second. The schema never creates one Node per shopper.
-  if d.render_lod=="far" and not far_tick and last_mid>=0.:continue
-  if d.render_lod!="far" and not middle_tick and dist>=21.:continue
+  if not close_cast.live.has(id) and d.render_lod=="far" and not far_tick and last_mid>=0.:continue
+  if not close_cast.live.has(id) and d.render_lod!="far" and not middle_tick and dist>=21.:continue
   var advance:=clampf(clock-float(d.get("sample_clock",clock)),0.,.25) if dt>0. else 0.
   d["sample_clock"]=clock
   var walk:float=d.travel;var dwell:float=d.duration;var seed_value:int=d.seed
@@ -291,7 +301,7 @@ func render_visitors(eye:Vector3,dt:float)->void:
     if yield_to_player:
      held[id]=float(held.get(id,0.))+advance;clip=0
     else:
-     var step_length:float=Gait.CYCLE_METRES*float(d.scale)
+     var step_length:float=(Gait.CYCLE_METRES if NearCast.Cast.use_original() else NearCast.Cast.STRIDE[NearCast.Cast.wardrobe(id)])*float(d.scale)
      clip=1;phase=fposmod(float(d.length)*traveled/step_length,1.)
      rate=float(d.length)/(walk*(1.-edge)*step_length)*clampf(minf(s,1.-s)/edge,0.,1.)
   elif clip==6:
@@ -325,6 +335,22 @@ func render_visitors(eye:Vector3,dt:float)->void:
   d["passing_offset"]=shift
   pos+=shift
   d["ground_pos"]=pos
+  var near=close_cast.borrow(id,NearCast.Cast.wardrobe(id),eye.distance_squared_to(pos))
+  if near!=null:
+   near.scale=Vector3.ONE*float(d.scale)
+   var seated:=clip in [3,12]
+   near.seat_back=0.
+   var action:String="Walk" if clip==1 else "Seated" if seated else "Talk" if clip in [6,9,11] else "Browse" if clip in [2,8,10] else "Idle"
+   near.perform_at(pos,angle,action,clock,advance,seated)
+   mm.set_instance_transform(slot,Transform3D(Basis.from_scale(Vector3.ONE*.0001),pos-Vector3.UP*4.))
+   continue
+  if not NearCast.Cast.use_original():
+   if clip in [3,12]:pos+=Vector3(-sin(angle),0.,-cos(angle))*.25*float(d.scale)
+   var transform_:Transform3D=Transform3D(Basis(Vector3.UP,angle).scaled_local(Vector3.ONE*float(d.scale)),pos)
+   mm.set_instance_transform(slot,transform_)
+   mm.set_instance_custom_data(slot,Color(clip,fposmod(phase-clock*rate,1.),rate,float(seed_value%997)/997.))
+   if record_performance_poses:inspected_poses[id]=[pos,clip,phase]
+   continue
   if d.model in STUDIO and clip>=8:
    clip=3 if clip==12 else 6 if clip in [9,11] else 2
   if clip in [3,12] and d.model in TourData.TAILORED:
@@ -336,6 +362,7 @@ func render_visitors(eye:Vector3,dt:float)->void:
   if record_performance_poses:inspected_poses[id]=[pos,clip,phase]
   mm.set_instance_transform(slot,xf)
   mm.set_instance_custom_data(slot,Color(clip,fposmod(phase-clock*rate,1.),rate,float(seed_value%997)/997.))
+ close_cast.finish()
 func counter_exchanges(eye:Vector3,space:PhysicsDirectSpaceState3D,ignore:Array[RID])->void:
  var orders:Dictionary={}
  for actor:Dictionary in drawable:
@@ -379,8 +406,8 @@ func _process(dt:float)->void:
  var on:bool=game.shoppers_v18.enabled
  if not on:
   if enabled:
-   hide();selected.clear();drawable.clear();layout_dirty=true;last_anchor=Vector3.INF;view_ids.clear();drawn=0;near_count=0;mid_count=0;far_count=0;adjacent_count=0;batches=0
-   for model:String in pending:Stream.abandon(trips.mesh_path(model))
+   close_cast.clear_cast();hide();selected.clear();drawable.clear();layout_dirty=true;last_anchor=Vector3.INF;view_ids.clear();drawn=0;near_count=0;mid_count=0;far_count=0;adjacent_count=0;batches=0
+   for model:String in pending:Stream.abandon(batch_path(model))
    pending.clear();inspected_poses.clear()
   enabled=false;return
  if not catalog_ready:initialise()
@@ -402,7 +429,7 @@ func _process(dt:float)->void:
 func _exit_tree()->void:
  if catalog_pending:Stream.abandon(VISITS_PATH)
  if trips_pending:Stream.abandon(TOUR_PATH)
- for model:String in pending:Stream.abandon(trips.mesh_path(model))
+ for model:String in pending:Stream.abandon(batch_path(model))
 func snapshot()->Dictionary:
  return {"registered":registered,"enabled":enabled,"visible":drawn,"near":near_count,"mid":mid_count,"far":far_count,
   "local_registered":registered-trips.routes.size(),"trip_registered":trips.routes.size(),

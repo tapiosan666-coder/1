@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/characters/visitors.gdshader" id="1_lu3t1"]
+[ext_resource type="Texture2D" path="res://assets/characters/denim-poses.res" id="2_cidrd"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_lu3t1")
+shader_parameter/pose_palette = ExtResource("2_cidrd")
+shader_parameter/mall_time = null

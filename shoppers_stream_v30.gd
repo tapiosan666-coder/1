@@ -45,6 +45,9 @@ func setup(g)->void:
  var speech:=preload("res://shopper_speech_v39.gd").new()
  add_child(speech)
  speech.setup(self,g.font)
+ var stairs:=preload("res://assets/characters/stair_walkers.gd").new()
+ add_child(stairs)
+ stairs.setup(g)
  startup_staging=g.has_method("install_v39")
  if enabled:prefetch_near(g.player.position)
 func active_actor(id:String)->CharacterBody3D:
