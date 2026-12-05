@@ -1,10 +1,11 @@
 extends CanvasLayer
 const Rules=preload("res://gameplay_v39_rules.gd")
 const Radar=preload("res://gameplay_v39_radar.gd")
-const INK=Color("#ecefe9")
-const MINT=Color("#b2e7cf")
-const MUTED=Color("#b8c6c2")
-const GOLD=Color("#f3cf8e")
+const Way=preload("res://interface/wayfinding.gd")
+const INK=Way.PAPER
+const MINT=Way.ROUTE
+const MUTED=Way.SECONDARY
+const GOLD=Way.DESTINATION
 var mode
 var base:Control
 var status_box:PanelContainer
@@ -23,28 +24,28 @@ var page:="overview"
 var group:="装備"
 var last_update:=0.
 var start_text_time:=0.
+var opening_action:Button
 var title_label:Label
 var station_button:Button
 var station_key:=""
 func box(bg:Color,edge:Color,margin:int=12)->StyleBoxFlat:
- var s:=StyleBoxFlat.new();s.bg_color=bg;s.border_color=edge
- s.border_width_bottom=1;s.border_width_top=1;s.border_width_left=1;s.border_width_right=1;s.set_corner_radius_all(5)
- for side in [SIDE_LEFT,SIDE_TOP,SIDE_RIGHT,SIDE_BOTTOM]:s.set_content_margin(side,margin)
- return s
+ return Way.surface(bg,margin,edge,2 if margin>0 else 0)
 func label(text:String,font_size:int,tint:Color)->Label:
  var n:=Label.new();n.text=text;n.add_theme_font_size_override("font_size",font_size);n.add_theme_color_override("font_color",tint);n.mouse_filter=Control.MOUSE_FILTER_IGNORE;return n
 func button(text:String,cb:Callable,main:bool=false)->Button:
- var b:=Button.new();b.text=text;b.custom_minimum_size.y=38;b.focus_mode=Control.FOCUS_NONE;b.pressed.connect(cb)
+ var b:=Button.new();b.text=text;b.custom_minimum_size.y=38;b.focus_mode=Control.FOCUS_ALL;b.pressed.connect(cb)
  var fill:=Color("#295b51") if main else Color("#26393c")
- b.add_theme_stylebox_override("normal",box(fill,Color("#55746a"),7));b.add_theme_stylebox_override("hover",box(fill.lightened(.16),MINT,7));b.add_theme_stylebox_override("pressed",box(fill.darkened(.15),GOLD,7));b.add_theme_font_size_override("font_size",18);return b
+ b.add_theme_stylebox_override("normal",box(fill,Color("#55746a"),7));b.add_theme_stylebox_override("hover",box(fill.lightened(.16),MINT,7));b.add_theme_stylebox_override("pressed",box(fill.darkened(.15),GOLD,7));b.add_theme_font_size_override("font_size",18)
+ if main and (text.contains("Enter") or page=="confirm"):opening_action=b
+ return b
 func setup(controller)->void:
  mode=controller;layer=14
  base=Control.new();base.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);base.mouse_filter=Control.MOUSE_FILTER_IGNORE;add_child(base)
- var t:=Theme.new();t.default_font=mode.game.font;t.default_font_size=18;base.theme=t
+ base.theme=Way.theme(mode.game.font)
  status_box=PanelContainer.new();status_box.mouse_filter=Control.MOUSE_FILTER_IGNORE;status_box.add_theme_stylebox_override("panel",box(Color(.035,.077,.082,.83),Color(.58,.76,.67,.48),10));base.add_child(status_box)
- status_box.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT);status_box.offset_left=-378;status_box.offset_right=-22;status_box.offset_top=20
+ status_box.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT);status_box.offset_left=-428;status_box.offset_right=-22;status_box.offset_top=20
  var bar:=VBoxContainer.new();bar.mouse_filter=Control.MOUSE_FILTER_IGNORE;status_box.add_child(bar)
- status_line=label("",19,MINT);status_help=label("",14,INK);bar.add_child(status_line);bar.add_child(status_help)
+ status_line=label("",19,MINT);status_help=label("",17,INK);bar.add_child(status_line);bar.add_child(status_help)
  reticle=label("·",28,INK);base.add_child(reticle);reticle.set_anchors_and_offsets_preset(Control.PRESET_CENTER);reticle.offset_left=-6;reticle.offset_top=-22;reticle.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  aim_label=label("",18,INK);base.add_child(aim_label);aim_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER);aim_label.offset_left=-305;aim_label.offset_right=305;aim_label.offset_top=27;aim_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  aim_label.add_theme_constant_override("outline_size",5);aim_label.add_theme_color_override("font_outline_color",Color("#182925"))
@@ -52,8 +53,8 @@ func setup(controller)->void:
  radar=Radar.new();radar.mode=mode;radar.mouse_filter=Control.MOUSE_FILTER_IGNORE;base.add_child(radar);radar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT);radar.offset_left=-247;radar.offset_right=-25;radar.offset_top=-265;radar.offset_bottom=-43
  radar_caption=label("",15,MINT);base.add_child(radar_caption);radar_caption.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT);radar_caption.offset_left=-248;radar_caption.offset_right=-24;radar_caption.offset_top=-42
  shade=ColorRect.new();shade.color=Color(.025,.044,.052,.70);shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);base.add_child(shade)
- window=PanelContainer.new();window.add_theme_stylebox_override("panel",box(Color("#14272b"),Color("#77948b"),21));shade.add_child(window)
- window.set_anchors_and_offsets_preset(Control.PRESET_CENTER);window.offset_left=-424;window.offset_right=424;window.offset_top=-277;window.offset_bottom=277
+ window=PanelContainer.new();window.add_theme_stylebox_override("panel",box(Way.INK,Way.DESTINATION,30));shade.add_child(window)
+ window.set_anchors_and_offsets_preset(Control.PRESET_CENTER);window.offset_left=-533;window.offset_right=533;window.offset_top=-324;window.offset_bottom=324
  content=VBoxContainer.new();content.add_theme_constant_override("separation",10);window.add_child(content);shade.hide();update_hud()
 func sync_travel_marker()->void:
  if not mode.game.ui.map:return
@@ -81,7 +82,7 @@ func sync_travel_marker()->void:
 func open(view:String)->void:
  if mode.game.ui.overlay not in ["","identity"]:return
  page="result" if mode.active and mode.run and mode.run.won and view=="overview" else view
- mode.game.ui.overlay="identity";mode.game.ui.pause_player(true);shade.show();refresh();update_hud()
+ mode.game.ui.overlay="identity";mode.game.ui.pause_player(true);shade.show();refresh();Way.reveal(window);update_hud()
 func close()->void:
  if mode.game.ui.overlay=="identity":mode.game.ui.close()
  shade.hide();update_hud()
@@ -89,6 +90,8 @@ func handle_key(code:int)->bool:
  match code:
   KEY_ESCAPE,KEY_J,KEY_TAB:close();return true
   KEY_ENTER,KEY_KP_ENTER:
+   var focused:=get_viewport().gui_get_focus_owner()
+   if focused is BaseButton and window.is_ancestor_of(focused):return false
    if page=="confirm":mode.enter_run(true);return true
    if page=="result":mode.leave_run();return true
    if page=="overview":
@@ -101,11 +104,12 @@ func paragraph(text:String,size:int=18,tint:Color=MUTED)->void:
 func action_row()->HBoxContainer:
  var n:=HBoxContainer.new();n.add_theme_constant_override("separation",8);content.add_child(n);return n
 func refresh()->void:
+ opening_action=null
  for child in content.get_children():content.remove_child(child);child.queue_free()
  var heading:=HBoxContainer.new();content.add_child(heading)
  var head:=label("FIND YOURSELF",15,MINT);head.size_flags_horizontal=Control.SIZE_EXPAND_FILL;heading.add_child(head);heading.add_child(button("閉じる　J / Esc",close))
  var names={"overview":"本当の自分を探す","skills":"スキル","travel":"訪問した案内地点","result":"本当の自分を見つけた","confirm":"新しい探索を始めますか","appearance":"分身の外見"}
- title_label=label(names.get(page,page),34,INK);content.add_child(title_label)
+ title_label=label(names.get(page,page),39,INK);content.add_child(title_label);Way.line(content)
  if mode.active and not mode.run.won:
   var tabs:=action_row()
   for data:Array in [["overview","探索記録"],["skills","スキル"],["travel","館内移動"]]:
@@ -122,6 +126,11 @@ func refresh()->void:
   "confirm":
    paragraph("新しい探索を始めると、現在の探索記録はリセットされます。正解は開始時に再抽選されます。")
    var row:=action_row();row.add_child(button("新しく始める",func():mode.enter_run(true),true));row.add_child(button("戻る",func():open("overview")))
+ if is_instance_valid(opening_action):opening_action.grab_focus()
+ else:
+  var first:=window.find_next_valid_focus()
+  if first and window.is_ancestor_of(first):first.grab_focus()
+
 func overview()->void:
  if not mode.active:
   paragraph("A館・B館・C館の15フロアに、同じ顔の人が5,000人います。自分と同じスキャン反応を持つのは、ただ1人。",23,INK)
@@ -151,7 +160,7 @@ func skills()->void:
  var l:=scroll_list()
  for key:String in groups[group]:
   var s:Dictionary=Rules.SKILLS[key];var row:=HBoxContainer.new();l.add_child(row)
-  var item:=label("%s　%d/%d\n%s"%[s.name,run.upgrades[key],s.max,s.detail],16,INK);item.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(item)
+  var item:=label("%s　%d/%d\n%s"%[s.name,run.upgrades[key],s.max,s.detail],18,INK);item.size_flags_horizontal=Control.SIZE_EXPAND_FILL;row.add_child(item)
   var reason:String=run.purchase_reason(key)
   var b:=button("%d AP で取得"%run.price(key) if reason.is_empty() else reason,func():mode.unlock(key),reason.is_empty())
   b.disabled=not reason.is_empty();row.add_child(b)
@@ -173,7 +182,7 @@ func update_hud()->void:
   radar.dial_floor=radar_floor;radar.refresh()
   radar_caption.text=("全域 "+["B1","1F","2F","3F","RF"][radar_floor+1]+"　[ / ] 切替" if mode.snap_radius==0. else "ソナー　周囲 %dm"%mode.snap_radius)+"　%.1fs"%mode.snap_left
  if not mode.active:
-  status_line.text="J　｜　FIND YOURSELF";status_help.text="本当の自分を探す" if mode.pending.is_empty() else "保存した探索を再開";return
+  status_line.text="捜索手帳　 J";status_help.text="本当の自分を探す" if mode.pending.is_empty() else "保存した探索を再開";return
  var run=mode.run
  status_line.text="%s　｜　%d AP"%["スキャン銃　%d / %d"%[mode.ammo,run.magazine_size()] if mode.gun_equipped else "手持ちスキャナー",run.ap]
  status_help.text=mode.notice if mode.notice_left>0. else "%d / 5,000人　　J 探索記録　 Tab スキル"%run.cleared

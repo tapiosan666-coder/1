@@ -484,6 +484,7 @@ func install_v39() -> void:
  var walks=load("res://mall_walks_v42.gd").new()
  add_child(walks)
  walks.setup(self)
+ if mall_presentation != null:mall_presentation.start_arrival()
 
 func build_environment()->void:
  var world=WorldEnvironment.new();var env=Environment.new();world.environment=env

@@ -11,7 +11,7 @@ var bounce:=Color("#fff0d9")
 var target_bounce:=Color("#fff0d9")
 var previous:=Vector3.INF
 var portals:Array=[]
-var lights:Array[OmniLight3D]=[]
+var lights:Array[SpotLight3D]=[]
 
 func setup(owner_game)->void:
  name="AtriumDaylight"
@@ -21,9 +21,11 @@ func setup(owner_game)->void:
  if environment==null:return
  portals=game.read_json("res://source/v39field/skylights.json")
  for i in 3:
-  var light:=OmniLight3D.new()
+  var light:=SpotLight3D.new()
+  light.rotation.x=-PI*.5
+  light.spot_angle_attenuation=.65
   light.shadow_enabled=false
-  light.light_specular=.13
+  light.light_specular=.22
   light.visible=false
   add_child(light);lights.append(light)
 
@@ -89,7 +91,12 @@ func select_portals(p:Vector3)->void:
   light.visible=i<options.size()
   if not light.visible:continue
   var row:Dictionary=options[i][2]
-  light.position=options[i][1];light.omni_range=row.reach
-  light.omni_attenuation=1.2
-  light.light_color=Color("#e1edff") if row.wing=="A" else Color("#ffdfaa")
-  light.light_energy=.81 if light.position.y>12. else .52
+  light.position=options[i][1]
+  # Flood the coloured soffit and floor from the existing light well. The
+  # wide cone is sized to the recorded opening; it does not light the roof above it.
+  var aperture:float=row.radius
+  light.spot_range=minf(float(row.reach),9.0+aperture*.38)
+  light.spot_angle=rad_to_deg(atan2(aperture,5.35))
+  light.spot_attenuation=.9
+  light.light_color=Color("#e4eef8") if row.wing=="A" else Color("#ffe4bc")
+  light.light_energy=.95 if light.position.y>12. else .69

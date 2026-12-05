@@ -26,7 +26,7 @@ func run():
   var key:=InputEventKey.new()
   key.pressed=true;key.keycode=KEY_U
   module._unhandled_key_input(key)
-  if not module.guide_panel.visible or not module.shelf.text.contains(str(site.id)):quit(2);return
+  if not module.guide_panel.visible or not module.shop_location.text.contains(str(site.id)) or module.shop_heading.text.is_empty() or module.shelf.text.is_empty():quit(2);return
   module._unhandled_key_input(key)
   if module.guide_panel.visible:quit(3);return
   print("PLAYER SHOP GUIDE ",site.wing," ",site.id," ",site.title)

@@ -9,6 +9,8 @@ var game
 var player:Node3D
 var guide:Label
 var shelf:Label
+var shop_heading:Label
+var shop_location:Label
 var guide_panel:PanelContainer
 var guides:Dictionary={}
 var selected_site:Dictionary={}
@@ -150,22 +152,15 @@ func make_guide()->void:
  guide_panel.offset_right=-32
  guide_panel.offset_top=-100
  guide_panel.offset_bottom=60
- var paper:=StyleBoxFlat.new()
- paper.bg_color=Color("f4eddd")
- paper.border_color=Color("648578")
- paper.border_width_left=6
- paper.content_margin_left=22
- paper.content_margin_top=17
- paper.content_margin_right=22
- paper.content_margin_bottom=17
- guide_panel.add_theme_stylebox_override("panel",paper)
- shelf=Label.new()
- shelf.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
- shelf.add_theme_font_override("font",game.font)
- shelf.add_theme_font_size_override("font_size",19)
- shelf.add_theme_color_override("font_color",Color("283b36"))
- shelf.add_theme_constant_override("line_spacing",5)
- guide_panel.add_child(shelf)
+ var visual=preload("res://interface/wayfinding.gd")
+ guide_panel.theme=visual.theme(game.font)
+ guide_panel.add_theme_stylebox_override("panel",visual.surface(visual.INK,22,visual.DESTINATION,3))
+ var stack:=VBoxContainer.new();guide_panel.add_child(stack)
+ shop_location=visual.caption("",17,visual.ROUTE);stack.add_child(shop_location)
+ shop_heading=visual.caption("",27);shop_heading.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;stack.add_child(shop_heading)
+ visual.line(stack)
+ shelf=visual.caption("",19,visual.SECONDARY);shelf.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+ stack.add_child(shelf)
  guide_panel.hide()
 
 func refresh_offer()->void:
@@ -195,9 +190,9 @@ func _unhandled_key_input(event:InputEvent)->void:
   var id:String=selected_site.id
   var brand:Dictionary=game.brand_registry.get(id,{})
   var items:String=guides.get(id,"")
-  var text:="%s館　%s　／　%s\n%s\n%s"%[selected_site.wing,selected_site.floor,id,brand.get("name",id),selected_site.title]
-  if not items.is_empty():text+="\n\n取扱い・展示\n"+items
-  shelf.text=text
+  shop_location.text="%s館　%s　／　%s"%[selected_site.wing,selected_site.floor,id]
+  shop_heading.text=str(brand.get("name",id))
+  shelf.text=str(selected_site.title)+("\n\n取扱い・展示\n"+items if not items.is_empty() else "")
   open_site=int(selected_site.index)
   guide_panel.show()
  refresh_offer()

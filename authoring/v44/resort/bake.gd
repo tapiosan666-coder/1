@@ -21,10 +21,7 @@ func bake():
 	var shared:="res://assets/v43/resort/"
 	for id:String in ["pigment","water","spray","prints"]:mats["print" if id=="prints" else id]=load(shared+id+".tres")
 	var wear=load(shared+"honed-limestone.tres")
-	var glass:=StandardMaterial3D.new()
-	glass.albedo_color=Color(.61,.80,.79,.13);glass.roughness=.17;glass.metallic=.08;glass.cull_mode=BaseMaterial3D.CULL_DISABLED
-	glass.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-	var glazing:=OUT+"low-iron-glass.tres";mats["glass"]=save(glass,glazing)
+	mats["glass"]=preload("res://assets/v44/resort/low-iron-glass.tres")
 	var index:Array=[];var total:=0
 	for spec:Dictionary in specs:
 		var mesh:=ArrayMesh.new();mesh.resource_name=spec.id

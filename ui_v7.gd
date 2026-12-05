@@ -1,4 +1,8 @@
 extends CanvasLayer
+const Way = preload("res://interface/wayfinding.gd")
+var suspended_world:=false
+var menu_scrim:ColorRect
+var resume_button:Button
 var game
 var root:Control
 var map:Control
@@ -23,27 +27,51 @@ func setup(g, restored_settings = null)->void:
  if settings == null:
   settings = load("res://settings_v7.gd").new()
   settings.restore()
- var theme=Theme.new();theme.default_font=g.font;theme.default_font_size=22
+ var theme=Way.theme(g.font)
  root=Control.new();root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);root.mouse_filter=Control.MOUSE_FILTER_IGNORE;root.theme=theme;add_child(root)
  map=load("res://map_v7.gd").new();root.add_child(map);map.prebaked_v40=g.a_continuous_v22 and preload("res://atlas_cache_v40.gd").matches("res://source/v32/map-data.json") and preload("res://atlas_cache_v40.gd").matches("res://map_v7.gd") and preload("res://atlas_cache_v40.gd").matches(map.ROOF_SEATS);map.setup(g.read_json("res://source/v22/map-data-integrated.json"if g.a_continuous_v22 else"res://source/v22/map-data-combined.json"if g.c_open_proposal and g.es_site_proposal else"res://source/v15/map-data-C-option.json"if g.c_open_proposal else"res://source/v15/map-data-ES-option.json"if g.es_site_proposal else"res://source/v13/map-data.json"),g.player,g.font,g.brand_registry,g.player.escalators);map.close_requested.connect(close);map.visible=false
- settings_panel=PanelContainer.new();settings_panel.position=Vector2(555,130);settings_panel.size=Vector2(810,820);root.add_child(settings_panel);var style=StyleBoxFlat.new();style.bg_color=Color(.045,.065,.08,.98);style.content_margin_left=24;style.content_margin_right=24;style.content_margin_top=24;style.content_margin_bottom=24;style.corner_radius_top_left=12;style.corner_radius_top_right=12;style.corner_radius_bottom_left=12;style.corner_radius_bottom_right=12;settings_panel.add_theme_stylebox_override("panel",style)
- var v=VBoxContainer.new();v.add_theme_constant_override("separation",13);settings_panel.add_child(v)
- var title=Label.new();title.text="設定 / Escで閉じる";title.add_theme_font_size_override("font_size",28);v.add_child(title)
+ map.details_label.add_theme_stylebox_override("normal",Way.surface(Way.SURFACE,9,Way.DESTINATION,3))
+ map.results.add_theme_constant_override("v_separation",9)
+ map.location_label.add_theme_color_override("font_color",Way.ROUTE)
+ map.summary_label.add_theme_color_override("font_color",Way.SECONDARY)
+ map.draw.connect(draw_map_key)
+ menu_scrim=ColorRect.new()
+ menu_scrim.color=Color(0.025,0.053,0.075,.63)
+ menu_scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ root.add_child(menu_scrim);menu_scrim.hide()
+ settings_panel=PanelContainer.new()
+ root.add_child(settings_panel)
+ settings_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+ settings_panel.offset_left=-650;settings_panel.offset_right=650
+ settings_panel.offset_top=-427;settings_panel.offset_bottom=427
+ settings_panel.add_theme_stylebox_override("panel",Way.surface(Way.INK,36,Way.DESTINATION,3))
+ var layout:=HBoxContainer.new();layout.add_theme_constant_override("separation",50);settings_panel.add_child(layout)
+ var nav:=VBoxContainer.new();nav.custom_minimum_size.x=402;layout.add_child(nav)
+ nav.add_child(Way.caption("FIND YOURSELF",20,Way.ROUTE))
+ nav.add_child(Way.caption("散策メニュー",46))
+ var section:=TextureRect.new()
+ section.texture=preload("res://interface/atrium-section.png")
+ section.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+ section.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+ section.size_flags_vertical=Control.SIZE_EXPAND_FILL
+ section.mouse_filter=Control.MOUSE_FILTER_IGNORE;nav.add_child(section)
+ var map_button:=Button.new();map_button.text="館内マップ　 M";map_button.pressed.connect(show_map);nav.add_child(map_button)
+ resume_button=Button.new();resume_button.text="散策に戻る　 Esc";resume_button.pressed.connect(close);nav.add_child(resume_button)
+ var v:=VBoxContainer.new();v.size_flags_horizontal=Control.SIZE_EXPAND_FILL;v.add_theme_constant_override("separation",9);layout.add_child(v)
+ v.add_child(Way.caption("環境設定",32));Way.line(v)
  resolution=OptionButton.new()
  for text in ["1920 × 1080","2560 × 1440","3840 × 2160"]:resolution.add_item(text)
- resolution.select(settings.resolution_index);v.add_child(resolution)
+ resolution.select(settings.resolution_index);setting_row(v,"画面解像度",resolution)
  caps=OptionButton.new()
  for text in ["30 FPS","60 FPS","120 FPS","144 FPS","無制限"]:caps.add_item(text)
- caps.select(settings.LIMITS.find(settings.fps_limit));v.add_child(caps)
+ caps.select(settings.LIMITS.find(settings.fps_limit));setting_row(v,"FPS 上限",caps)
  vsync=CheckButton.new();vsync.text="VSync";vsync.button_pressed=settings.vsync;v.add_child(vsync)
- var quality_label := Label.new()
- quality_label.text = "描画品質"
- v.add_child(quality_label)
+ Way.line(v)
  graphics = OptionButton.new()
  for quality: String in settings.GRAPHICS_NAMES:
   graphics.add_item(quality)
  graphics.select(settings.graphics_index)
- v.add_child(graphics)
+ setting_row(v,"描画品質",graphics)
  var volume_heading := HBoxContainer.new()
  var volume_label := Label.new()
  volume_label.text = "環境音・足音"
@@ -65,13 +93,14 @@ func setup(g, restored_settings = null)->void:
  fov=preference_slider(v,"視野角",60.,95.,1.,settings.field_of_view)
  invert=CheckButton.new();invert.text="マウスの上下を反転";invert.button_pressed=settings.inverted_y;v.add_child(invert)
  apply_camera_settings()
+ Way.line(v)
  var actions := HBoxContainer.new()
  actions.add_theme_constant_override("separation",16)
  var quit_game := Button.new()
  quit_game.text = "ゲームを終了"
  quit_game.custom_minimum_size.x = 158
  quit_game.pressed.connect(func(): get_tree().quit())
- actions.add_child(quit_game)
+ nav.add_child(quit_game)
  var apply := Button.new()
  apply.text = "適用して保存"
  apply.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -92,6 +121,21 @@ func setup(g, restored_settings = null)->void:
  v.add_child(actions)
  var note=Label.new();note.text="設定はこの端末に保存されます。";note.add_theme_font_size_override("font_size",18);v.add_child(note);settings_panel.visible=false
  lift_panel=PanelContainer.new();lift_panel.position=Vector2(710,180);lift_panel.size=Vector2(500,650);root.add_child(lift_panel);lift_buttons=VBoxContainer.new();lift_buttons.add_theme_constant_override("separation",12);lift_panel.add_child(lift_buttons);lift_panel.visible=false
+# Extend the visual key without invalidating the packed 15-floor geometry atlas.
+func draw_map_key()->void:
+ var y:=1004.0
+ map.draw_line(Vector2(40,132),Vector2(1880,132),Way.EDGE,1)
+ map.draw_colored_polygon(PackedVector2Array([Vector2(1206,y-10),Vector2(1198,y+7),Vector2(1214,y+7)]),Color("#ff7564"))
+ map.draw_string(game.font,Vector2(1225,y+7),"現在地",HORIZONTAL_ALIGNMENT_LEFT,-1,17,Way.PAPER)
+ map.draw_circle(Vector2(1328,y),8,map.ACCENT,false,2,true)
+ map.draw_circle(Vector2(1328,y),2.5,map.ACCENT)
+ map.draw_string(game.font,Vector2(1344,y+7),"目的地",HORIZONTAL_ALIGNMENT_LEFT,-1,17,Way.PAPER)
+
+func setting_row(parent:Control,caption:String,widget:Control)->void:
+ var row:=HBoxContainer.new();parent.add_child(row)
+ var label:=Way.caption(caption,20,Way.SECONDARY);label.custom_minimum_size.x=175;row.add_child(label)
+ widget.size_flags_horizontal=Control.SIZE_EXPAND_FILL;widget.custom_minimum_size.y=46;row.add_child(widget)
+
 func preference_slider(parent:Control,caption:String,lo:float,hi:float,step:float,value:float)->HSlider:
  var row:=HBoxContainer.new();parent.add_child(row)
  var label:=Label.new();label.text=caption;label.custom_minimum_size.x=175;row.add_child(label)
@@ -111,10 +155,15 @@ func pause_player(value:bool)->void:
  game.player.input_enabled=not value;game.player.reset_motion_state();game.player.set_physics_process(not value);game.elevators.set_physics_process(not value);game.animator.paused=value
  Input.mouse_mode=Input.MOUSE_MODE_VISIBLE if value else Input.MOUSE_MODE_CAPTURED
 func close()->void:
- overlay="";map.visible=false;settings_panel.visible=false;lift_panel.visible=false;pause_player(false)
+ if overlay=="map" and suspended_world:
+  get_viewport().disable_3d=false;suspended_world=false
+ overlay="";menu_scrim.hide();map.visible=false;settings_panel.visible=false;lift_panel.visible=false;pause_player(false)
 func show_map()->void:
  if overlay=="map":close();return
- close();overlay="map";map.prepare_to_show();map.visible=true;pause_player(true)
+ close();overlay="map";map.prepare_to_show();map.visible=true;pause_player(true);map.wing_select.grab_focus()
+ if not get_viewport().disable_3d:
+  suspended_world=true
+  get_viewport().disable_3d=true
 func show_settings()->void:
  if overlay=="settings":close();return
  close()
@@ -126,15 +175,15 @@ func show_settings()->void:
  graphics.select(settings.graphics_index)
  volume.value = settings.sound_level * 100.0
  look.value=settings.look_sensitivity;fov.value=settings.field_of_view;invert.button_pressed=settings.inverted_y
- settings_panel.show()
- pause_player(true)
+ menu_scrim.show();settings_panel.show()
+ pause_player(true);resume_button.grab_focus();Way.reveal(settings_panel)
 func show_lift(index:int)->void:
  close();lift_index=index;overlay="lift";pause_player(true)
  for child in lift_buttons.get_children():child.queue_free()
  var r:Dictionary=game.elevators.records[index];var title=Label.new();title.text=r.data.id+" / 行先を選択";lift_buttons.add_child(title)
  for stop in range(r.data.stops.size()):
   var b=Button.new();b.text=r.data.stops[stop].label;b.pressed.connect(func():close();game.elevators.request(index,stop));lift_buttons.add_child(b)
- var cancel=Button.new();cancel.text="閉じる";cancel.pressed.connect(close);lift_buttons.add_child(cancel);lift_panel.visible=true
+ var cancel=Button.new();cancel.text="閉じる";cancel.pressed.connect(close);lift_buttons.add_child(cancel);menu_scrim.show();lift_panel.visible=true
 func show_pilots()->void:
  if overlay=="pilots":close();return
  close();overlay="pilots";pause_player(true)
@@ -147,7 +196,7 @@ func show_pilots()->void:
   b.pressed.connect(func():
    game.player.position=game.v3(shot.eye)-Vector3(0,1.57,0);game.player.velocity=Vector3.ZERO;game.player.rotation=Vector3.ZERO;game.player.camera.position=Vector3(0,1.65,0);game.player.camera.look_at(game.v3(shot.look));game.player.reset_physics_interpolation();close())
   lift_buttons.add_child(b)
- var cancel=Button.new();cancel.text="閉じる";cancel.pressed.connect(close);lift_buttons.add_child(cancel);lift_panel.visible=true
+ var cancel=Button.new();cancel.text="閉じる";cancel.pressed.connect(close);lift_buttons.add_child(cancel);menu_scrim.show();lift_panel.visible=true
 func show_amenities()->void:
  if overlay=="amenities":close();return
  close();overlay="amenities";pause_player(true)
@@ -175,4 +224,4 @@ func show_amenities()->void:
  for d:Dictionary in locations:selection.add_item(String(d.id))
  lift_buttons.add_child(selection)
  var go=Button.new();go.text="選択したトイレへ移動";go.pressed.connect(func():game.interactive_pose(locations[selection.selected]);game.player.velocity=Vector3.ZERO;game.player.reset_physics_interpolation();close());lift_buttons.add_child(go)
- var cancel=Button.new();cancel.text="閉じる";cancel.pressed.connect(close);lift_buttons.add_child(cancel);lift_panel.visible=true
+ var cancel=Button.new();cancel.text="閉じる";cancel.pressed.connect(close);lift_buttons.add_child(cancel);menu_scrim.show();lift_panel.visible=true
