@@ -22,7 +22,7 @@ const GALLERY_CATALOGS := [
  "res://assets/v41/landmarks/index.json", "res://assets/v41/frontages/index.json", "res://assets/v41/roof-rest/index.json",
  "res://assets/v42/commons/index.json", "res://assets/v43/retail/index.json", "res://assets/v42/gardens/index.json",
  "res://assets/v43/resort/index.json", "res://assets/v44/resort/index.json", "res://assets/v44/stream/woodland/index.json",
- "res://assets/v44/retail/index.json","res://assets/v44/passages/index.json"
+ "res://assets/v44/retail/index.json","res://assets/v44/passages/index.json", "res://assets/arcades/index.json"
 ]
 var gallery_heights:Dictionary={}
 var gallery_vistas:Dictionary={}
@@ -68,10 +68,14 @@ func setup(scene:Node3D) -> void:
 			for light:Array in row[5]:
 				var source:Vector3=scene.v3(light[0])
 				register_light(source,source.direction_to(scene.v3(light[1])),Color(light[2]))
+	var room_returns:Dictionary=scene.read_json("res://assets/arcades/room-returns.json")
 	for catalog:String in GALLERY_CATALOGS:
 		if not FileAccess.file_exists(catalog):continue
 		for row:Array in scene.read_json(catalog):
-			var path:String=row[0]
+			var path:String=room_returns.get(row[0],row[0])
+			# The fitted orchard window replaces the v44 glazing, produce and collision together.
+			if path == "res://assets/v44/resort/ReturnWindowCSE.scn" and ResourceLoader.exists("res://assets/arcades/OrchardWindow.scn"):
+				continue
 			var extent:=float(row[4])
 			fitout_extents[path]=extent
 			gallery_heights[path]=float(row[5]) if row.size()>5 else 0.
