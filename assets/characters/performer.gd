@@ -189,6 +189,20 @@ var identity_width:=1.
 
 # Keep the authored swing arc. Offset each ankle by the *difference* between
 # its tread and the actor origin, solving the knee in the source bend plane.
+func tread_height(point:Vector3,flights:Array)->float:
+	for n in range(0,flights.size(),2):
+		var start:=Vector3(flights[n][0],flights[n][1],flights[n][2])
+		var end:=Vector3(flights[n+1][0],flights[n+1][1],flights[n+1][2])
+		var run:=Vector2(end.x-start.x,end.z-start.z)
+		var offset:=Vector2(point.x-start.x,point.z-start.z)
+		var fraction:=offset.dot(run)/run.length_squared()
+		if fraction<0. or fraction>=1. or absf(offset.cross(run.normalized()))>1.:continue
+		var plane:=lerpf(start.y,end.y,fraction)
+		if absf(point.y-plane)>.035:continue
+		# Authored public shop-floor flights have sixteen horizontal slabs.
+		return lerpf(start.y,end.y,floorf(fraction*16.)/16.)
+	return point.y
+
 func follow_steps(body:CharacterBody3D,base_y:float)->void:
 	if not rig.is_inside_tree():return
 	var space:=body.get_world_3d().direct_space_state
@@ -201,7 +215,8 @@ func follow_steps(body:CharacterBody3D,base_y:float)->void:
 		var ray:=PhysicsRayQueryParameters3D.create(Vector3(sole.x,base_y+.48,sole.z),Vector3(sole.x,base_y-.44,sole.z),1,[body.get_rid()])
 		var hit:=space.intersect_ray(ray)
 		if hit.is_empty() or Vector3(hit.normal).y<.65:continue
-		var rise:=clampf(float(hit.position.y)-base_y,-.24,.24)
+		var surface:=tread_height(hit.position,body.get("record").get("step_flights",[]))
+		var rise:=clampf(surface-base_y,-.39,.24)
 		if absf(rise)<.006:continue
 		var target:=rig.to_local(rig.to_global(end.origin)+Vector3.UP*rise)
 		var thigh:=rig.get_bone_global_pose(hip)

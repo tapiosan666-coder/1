@@ -35,3 +35,7 @@ godot --headless --script res://tools/characters/pack_distance.gd -- "$BAKE_PATH
 ```
 
 CC0パックのSHA-256は `b542127a8e25547c7c29c19f2d1d2adb9a664c80396ecd694095dbc8028a0107`、制作に使用したUAL Standard FBXは `05b7912f6926eb023b3bf5133012dca1ee27e41f453909857e1d471e9eacef12` です。
+
+## 階段の足置き
+
+A・B・C館の一般階段では連続した歩行用衝突面と、16段の踏板を描くメッシュを使います。上から見えていた斜面を踏板の下面へ移し、近くの階段利用者の靴底は踏板の実際の高さに合わせます。階段位置を変えた場合は、プロジェクト直下で `python3 tools/characters/bake_stair_surfaces.py` を実行して描画用の座標表を更新してください。

@@ -67,11 +67,12 @@ func run():
   clear_actors();await physics_frame
   var origin:=center
   var rise:=Vector3.ZERO
+  var flights:Array=[]
   var end:=origin+Vector3(5,0,0)
   if label=="stairs":
    for r in game.read_json("res://source/physical-routes-v11.json"):
     if r.id=="A-A-KW-STAIR-0-UP":
-     origin=game.v3(r.points[2]);end=game.v3(r.points[3]);rise=(end-origin).normalized();origin-=Vector3(rise.x,0,rise.z)*.90;break
+     flights=[r.points[2],r.points[3],r.points[5],r.points[6]];origin=game.v3(r.points[2]);end=game.v3(r.points[3]);rise=(end-origin).normalized();origin-=Vector3(rise.x,0,rise.z)*.90;break
   if label=="pass":end=origin+Vector3.RIGHT*6.
   if label=="chair":origin=Vector3(355.56,0,-20.52)
   if district_pos.distance_squared_to(origin)>100.:
@@ -81,6 +82,7 @@ func run():
   if label=="stairs":
    actor.rotation.y=atan2(-(end-origin).x,-(end-origin).z)
    actor.record.uses_stairs=true
+   actor.record.step_flights=flights
   if label=="turn":
    actor.record.path=[xyz(origin-Vector3.RIGHT*2.0),xyz(origin+Vector3.RIGHT*.80)];actor.point_index=1
   if label=="pass":

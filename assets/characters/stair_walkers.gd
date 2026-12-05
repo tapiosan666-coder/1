@@ -51,7 +51,7 @@ func _physics_process(dt:float)->void:
 		var facing:=xyz(points[1])-start
 		actor=Actor.new()
 		add_child(actor)
-		actor.setup_streamed(game,{"id":id,"wing":r.id.left(1),"floor":"","role":"walking","p":points[0],"path":points,"phase":.4,"style":1,"speed":.88,"yaw":atan2(-facing.x,-facing.z),"uses_stairs":true},false)
+		actor.setup_streamed(game,{"id":id,"wing":r.id.left(1),"floor":"","role":"walking","p":points[0],"path":points,"phase":.4,"style":1,"speed":.88,"yaw":atan2(-facing.x,-facing.z),"uses_stairs":true,"step_flights":[r.points[2],r.points[3],r.points[5],r.points[6]]},false)
 		actor.point_index=1
 		return
 func _exit_tree()->void:
