@@ -14,9 +14,13 @@ python3 authoring/arcades/model.py /tmp/fy-arcade-work
 godot --editor --import
 godot --script res://authoring/arcades/bake.gd -- /tmp/fy-arcade-work
 godot --script res://authoring/arcades/align_returns.gd
+python3 authoring/arcades/market_layout.py
+godot --script res://authoring/arcades/bake_market.gd
 godot --headless --script res://authoring/arcades/verify.gd -- /tmp/fy-arcade-verification.json
 ```
 
 C館の窓の躯体と室内仕上げは別々のアセットです。窓の改修では元の室内仕上げから派生シーンを生成し、躯体と同じ変形を適用します。以前の仕上げと派生シーンを重ねて読み込むと窓から商品が見えなくなります。索引の差し替えは district_stream_v37.gd で行います。
 
-verify.gd は通常のプレイヤーの移動入力で書店入口、青果店入口、窓へ近づく通路を確認します。6枚の窓ごとに内装面への20本の視線を元の仕上げと比較します。起点はガラス面から店内側へ5 cm、距離の単位はmです。頭上の構造や店舗の造形の印象は別途実画面で判断してください。
+verify.gd は通常のプレイヤーの移動入力で書店入口、青果店入口、窓へ近づく通路、冷蔵什器と食品台の間の売場通路を確認します。6枚の窓ごとに内装面への20本の視線を元の仕上げと比較します。起点はガラス面から店内側へ5 cm、距離の単位はmです。頭上の構造や店舗の造形の印象は別途実画面で判断してください。
+
+C1F-CSE-3の壁側4台と中央食品台3台には market-plan.json の位置を使います。編集用平面・什器の占有範囲・Zstdキャッシュ・通常描画用のMultiMesh・衝突形状を同時に更新します。保冷什器の背面が窓に出るのを防ぎ、店内には約1.41 mの通行幅を確保しました。

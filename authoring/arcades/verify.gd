@@ -37,12 +37,14 @@ func run_arcades():
 	district = game.find_child("V37_Districts", true, false)
 	await visit([[325.5,0,-62.0],[325.5,0,-67.2]],"A-bookshop-threshold",DIR+"OriennePortal.scn",false)
 	await visit([[36.3,0,-198.45],[36.3,0,-195.95],[36.3,0,-194.5]],"C-market-entrance",DIR+"OrchardWindow.scn",false)
+	await visit([[26.4,0,-188.05],[26.4,0,-181.5]],"C-market-display-aisle",DIR+"OrchardWindow.scn",false)
 	await visit([[15.8,0,-178.8],[18.8,0,-181.0]],"C-market-window-approach",DIR+"OrchardWindow.scn",false)
 	var glass := game.get_world_3d().direct_space_state.intersect_ray(
 		PhysicsRayQueryParameters3D.create(Vector3(23.13,2.0,-183.675),Vector3(24.75,2.0,-183.675),1,[actor.get_rid()]))
 	report["glass"] = {"blocking_body":str(glass.collider.get_path()) if glass.has("collider") else "",
 		"x_m":snappedf(glass.position.x,.001) if glass.has("position") else null}
 	report["old_window_loaded"] = district.live.has("res://assets/v44/resort/ReturnWindowCSE.scn")
+	report["native_sales_loaded"] = game.get_node("V31_Sales").native_enabled
 	var paths: Dictionary = game.read_json(DIR+"room-returns.json")
 	var profiles: Array = game.read_json("res://authoring/v44/resort/returns.json")
 	report["window_lining"] = {}
